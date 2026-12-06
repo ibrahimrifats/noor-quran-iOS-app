@@ -1,0 +1,86 @@
+# Keeps every email out of this public repo's history, whoever contributes.
+# A pull request fails while any of its commits (author, committer or message),
+# its title or its description contains an email that isn't a GitHub noreply address.
+#
+# Security: `pull_request_target` runs THIS file from the base branch, so a pull
+# request can't weaken the check by editing it. It is safe because the job never
+# runs code from the pull request: it only reads git metadata and the PR text.
+name: Commit privacy
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  no-emails:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch history (metadata only, no PR code is run)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Fetch the pull request's commits
+        if: github.event_name == 'pull_request_target'
+        run: git fetch --no-tags origin "+refs/pull/${{ github.event.pull_request.number }}/head:refs/pr/head"
+
+      - name: Check commits and PR text for emails
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.event.after }}
+          # Passed through env, never pasted into the script, so PR text can't inject shell.
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          set -u
+          email_re='[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
+          attribution_re='^(Co-Authored-By|Co-authored-by|Signed-off-by|Signed-Off-By):|Generated with'
+          allowed() { case "$1" in ""|noreply@github.com|*@users.noreply.github.com) return 0;; *) return 1;; esac; }
+          # Emails in free text, ignoring GitHub noreply addresses.
+          has_email() { grep -Eo "$email_re" | grep -Ev '(^noreply@github\.com$|@users\.noreply\.github\.com$)' | grep -q .; }
+
+          if [ "$EVENT" = "pull_request_target" ]; then
+            range="$PR_BASE..refs/pr/head"
+          elif [ "$PUSH_BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            range="$PUSH_AFTER"
+          else
+            range="$PUSH_BEFORE..$PUSH_AFTER"
+          fi
+
+          bad=0
+          for c in $(git rev-list "$range"); do
+            ae=$(git log -1 --format=%ae "$c"); ce=$(git log -1 --format=%ce "$c")
+            short=$(git log -1 --format='%h %s' "$c")
+            # The email itself is never printed: CI logs are public too.
+            if ! allowed "$ae" || ! allowed "$ce"; then
+              echo "::error::$short: author or committer email is public"; bad=1
+            fi
+            msg=$(git log -1 --format=%B "$c")
+            if printf '%s\n' "$msg" | has_email || printf '%s\n' "$msg" | grep -Eq "$attribution_re"; then
+              echo "::error::$short: commit message has an email or a Co-authored-by / Signed-off-by / Generated-with line"; bad=1
+            fi
+          done
+
+          if [ "$EVENT" = "pull_request_target" ]; then
+            if printf '%s\n%s\n' "$PR_TITLE" "$PR_BODY" | has_email; then
+              echo "::error::The pull request title or description contains an email address"; bad=1
+            fi
+          fi
+
+          if [ "$bad" -ne 0 ]; then
+            echo ""
+            echo "This repo keeps contributor emails private (see CONTRIBUTING.md)."
+            echo "Fix: make setup   then rewrite your commits without the email:"
+            echo "  git rebase --exec 'git commit --amend --reset-author --no-edit' origin/main"
+            echo "  git push --force-with-lease"
+            exit 1
+          fi
+          echo "No emails found."

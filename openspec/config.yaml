@@ -1,0 +1,23 @@
+schema: spec-driven
+
+# Constraints an agent cannot infer from the code. The full list of hard rules
+# is INVARIANTS.md; architecture and decisions are in docs/.
+context: |
+  Noor is a free Quran reading and recitation-practice app. This repo is the native iOS app
+  (Swift 6 (strict concurrency, MainActor by default), SwiftUI, iOS 17+, Swift Testing, Xcode 26 (folders are synchronized: new files in `NoorQuran/` are added to the target automatically)). The web version (learn-quran-with-ai, Next.js) is live and is the reference for features,
+  data formats and port names.
+  It must run well on low-end phones and slow networks, and reading must work offline.
+  Follow INVARIANTS.md: recitation audio stays on the device, Quran text is never edited, permissions
+  are asked only when needed, nothing slow on the main thread.
+  New data features follow ports, adapters and Services (docs/architecture.md, ADR 0001).
+  UI text goes into NoorQuran/Localizable.xcstrings (String Catalog; Xcode extracts SwiftUI literals into it); layout must work right to left.
+
+rules:
+  proposal:
+    - Link the GitHub issue.
+    - State one measurable goal (startup time, frame time, app size or user outcome) and what is out of scope.
+    - Compare 2-3 options on performance, app size, offline behaviour, i18n/RTL, privacy and cost; recommend one.
+    - Say how the same feature works in the web app, and whether the port can be shared by name.
+  tasks:
+    - Each task ends with `make check` passing.
+    - Include tests for new adapters and pure logic.

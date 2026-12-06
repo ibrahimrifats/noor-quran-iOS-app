@@ -1,0 +1,16 @@
+#!/bin/sh
+# Removes attribution lines (Co-Authored-By, Signed-off-by, "Generated with"…) from the
+# message, then blocks the commit if any email address is still in it.
+. "$(git rev-parse --show-toplevel)/.githooks/lib.sh"
+
+msg="$1"
+tmp="$msg.privacy"
+grep -Ev "$ATTRIBUTION_RE" "$msg" > "$tmp" || true
+# Drop trailing blank lines left behind by removed trailers.
+sed -e :a -e '/^\n*$/{$d;N;ba' -e '}' "$tmp" > "$msg"
+rm -f "$tmp"
+
+if grep -v '^#' "$msg" | grep -Eq "$EMAIL_RE"; then
+  fail "the commit message contains an email address. Remove it."
+fi
+exit 0

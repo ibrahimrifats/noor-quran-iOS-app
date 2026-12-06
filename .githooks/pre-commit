@@ -1,0 +1,10 @@
+#!/bin/sh
+# Blocks a commit whose author or committer email is not empty.
+. "$(git rev-parse --show-toplevel)/.githooks/lib.sh"
+
+for who in GIT_AUTHOR_IDENT GIT_COMMITTER_IDENT; do
+  ident=$(git var "$who" 2>/dev/null) || fail "git has no name set (git config user.name \"Your Name\")."
+  email=$(printf '%s' "$ident" | sed -n 's/.*<\([^>]*\)>.*/\1/p')
+  email_allowed "$email" || fail "this commit would publish the email <$email>."
+done
+exit 0
