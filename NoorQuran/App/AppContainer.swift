@@ -14,6 +14,8 @@ final class AppContainer {
     let appConfig: any AppConfigSource
     let quranFiles: any QuranDataFiles
     let surahs: any SurahCatalog
+    let scripture: any ScriptureReader
+    let translations: any TranslationCatalog
     /// The mock until the Quran Lab SDK task lands (docs/tasks/026).
     let pronunciation: any PronunciationEngine
 
@@ -46,6 +48,8 @@ final class AppContainer {
         )
         quranFiles = CachedQuranDataFiles(config: appConfig, http: http, cache: storage.cache, downloads: storage.downloads)
         surahs = BundledSurahCatalog()
+        scripture = StaticScriptureReader(files: quranFiles)
+        translations = StaticTranslationCatalog(files: quranFiles)
         pronunciation = MockPronunciationEngine()
     }
 }
