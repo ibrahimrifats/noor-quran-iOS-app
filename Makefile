@@ -1,17 +1,45 @@
+# One set of commands for humans, AI agents and CI. Run from the repo root on
+# a Mac with Xcode 26. The web repo (data contract, UI text) is expected next
+# to this one; override with WEB=/path/to/learn-quran-with-ai.
+WEB ?= ../learn-quran-with-ai
 PROJECT := NoorQuran.xcodeproj
 SCHEME := NoorQuran
 DEST ?= platform=iOS Simulator,name=iPhone 17
+XCODEBUILD := xcodebuild -project $(PROJECT) -skipPackagePluginValidation
 
-.PHONY: setup build test check clean
-build:
-	xcodebuild -project $(PROJECT) -scheme $(SCHEME) -destination 'generic/platform=iOS Simulator' build
-test:
-	xcodebuild -project $(PROJECT) -scheme $(SCHEME) -destination '$(DEST)' test
-check: test
-clean:
-	xcodebuild -project $(PROJECT) -scheme $(SCHEME) clean
+.PHONY: help setup build test test-kit graph check clean contract strings git-privacy
 
-.PHONY: git-privacy
+help: ## List the commands
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
+
+setup: git-privacy ## First run: git hooks and an empty Secrets.xcconfig if missing
+	@test -f Config/Secrets.xcconfig || cp Config/Secrets.example.xcconfig Config/Secrets.xcconfig
+
+build: ## Build the app for the simulator
+	$(XCODEBUILD) -scheme $(SCHEME) -destination 'generic/platform=iOS Simulator' build
+
+test-kit: ## Unit tests of every NoorKit module (contract fixtures included)
+	cd Packages/NoorKit && xcodebuild -scheme NoorKit-Package -destination '$(DEST)' test
+
+test: test-kit ## Unit tests: NoorKit modules, then the app target
+	$(XCODEBUILD) -scheme $(SCHEME) -destination '$(DEST)' test
+
+graph: ## Check that modules only depend in the allowed direction
+	sh scripts/check-module-graph.sh
+
+check: graph test ## Everything a pull request must pass
+
+clean: ## Remove build outputs
+	$(XCODEBUILD) -scheme $(SCHEME) clean
+
+contract: ## Copy the web's data contract fixtures and bundled files into this repo
+	rm -rf Packages/NoorKit/Tests/NoorDataTests/Fixtures
+	mkdir -p Packages/NoorKit/Tests/NoorDataTests/Fixtures
+	cp -R $(WEB)/data/contract/fixtures/. Packages/NoorKit/Tests/NoorDataTests/Fixtures/
+	cp $(WEB)/apps/web/public/quran/surahs.json $(WEB)/apps/web/public/quran/app-config.json Packages/NoorKit/Sources/NoorData/Resources/
+
+strings: ## Regenerate UI text from the web's src/i18n/messages (never edit NoorI18n/Resources by hand)
+	cd $(WEB)/apps/web && pnpm data:mobile-strings --ios "$(CURDIR)/Packages/NoorKit/Sources/NoorI18n"
+
 git-privacy:
 	sh scripts/git-privacy-setup.sh
-setup: git-privacy

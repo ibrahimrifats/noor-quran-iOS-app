@@ -1,0 +1,12 @@
+# Proposes dependency upgrades as pull requests, weekly. Nothing updates
+# without review: CI (make check) must pass and a maintainer merges.
+version: 2
+updates:
+  - package-ecosystem: swift
+    directory: /Packages/NoorKit
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

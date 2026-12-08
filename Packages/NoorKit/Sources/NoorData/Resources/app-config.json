@@ -1,0 +1,31 @@
+{
+  "contractVersion": 1,
+  "data": {
+    "baseUrls": ["{supabaseStorage}", "https://learnquranwithai.org/quran"]
+  },
+  "api": {
+    "baseUrl": "https://learnquranwithai.org"
+  },
+  "audio": {
+    "reciter": "alafasy-128kbps",
+    "sources": [
+      "https://everyayah.com/data/Alafasy_128kbps",
+      "https://learnquranwithai.org/recitation/Alafasy_128kbps"
+    ],
+    "startTimeoutMs": 8000
+  },
+  "minAppVersion": {
+    "ios": "1.0.0",
+    "android": "1.0.0"
+  },
+  "features": {
+    "tafseer": true,
+    "wordByWord": true,
+    "offlineDownloads": true,
+    "recitationPractice": true,
+    "signIn": true,
+    "ramadanPlanner": true,
+    "feedback": true,
+    "verseCards": true
+  }
+}

@@ -1,0 +1,43 @@
+# Every pull request and push to main must pass `make check`: module graph,
+# NoorKit unit tests (including the data contract fixtures) and the app's
+# tests on the simulator. No secrets are needed: reading features build and
+# test without keys.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Show Xcode
+        run: xcodebuild -version
+      - name: Empty secrets (reading works without keys)
+        run: cp Config/Secrets.example.xcconfig Config/Secrets.xcconfig
+      - name: make check
+        run: make check DEST='platform=iOS Simulator,name=iPhone 17'
+
+  secrets-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

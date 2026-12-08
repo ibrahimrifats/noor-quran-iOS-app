@@ -1,0 +1,10 @@
+// Build settings for the app target. Public client keys come from the
+// git-ignored Secrets.xcconfig (copy Secrets.example.xcconfig); without it the
+// app still builds and reads the Quran, only sign-in and the AI need keys.
+// ("$()" keeps "//" in URLs from starting a comment.)
+SUPABASE_URL =
+SUPABASE_PUBLISHABLE_KEY =
+QURANLAB_KEY =
+NOOR_WEB_ORIGIN = https:/$()/learnquranwithai.org
+
+#include? "Secrets.xcconfig"

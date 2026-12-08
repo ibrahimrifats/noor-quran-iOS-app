@@ -16,21 +16,28 @@ Read `INVARIANTS.md` before changing anything. Those rules are hard limits.
 
 | | |
 | --- | --- |
-| Stack | Swift 6 (strict concurrency, MainActor by default), SwiftUI, iOS 17+, Swift Testing, Xcode 26 (folders are synchronized: new files in `NoorQuran/` are added to the target automatically) |
-| Run | Open `NoorQuran.xcodeproj` in Xcode, pick a simulator and press Run |
-| Code | `NoorQuran/`: `Model/` (data shapes), `Data/Ports/` (what the UI needs), `Data/Adapters/` (how it's done), `Data/Services` (composition root), `UI/` (screens) |
-| Tests | `NoorQuranTests/` |
+| Stack | Swift 6 (strict concurrency), SwiftUI, iOS 17+, Swift Testing, Xcode 26. Modules are targets of the local package `Packages/NoorKit`; the app target is a thin shell (synchronized folders) |
+| Run | `make setup` once, then open `NoorQuran.xcodeproj` in Xcode, pick a simulator and press Run |
+| Code | `Packages/NoorKit/Sources/`: `NoorModel`, `NoorNetwork`, `NoorStorage`, `NoorData` (ports + adapters), `NoorAudio`, `NoorRecitation`, `NoorI18n`, `NoorDesign`, `Feature*` (screens). App shell: `NoorQuran/App/` (`AppContainer` = composition root). Map and rules in `docs/architecture.md` |
+| Tests | `Packages/NoorKit/Tests/` (per module; contract fixtures in `NoorDataTests/Fixtures`) and `NoorQuranTests/` |
+| Data contract | `learn-quran-with-ai/docs/api/mobile-contract.md`: every endpoint, file and table this app may use |
+| Work plan | `docs/tasks/`: small, ordered task files (start at `docs/tasks/README.md`) |
 | Architecture | `docs/architecture.md` (ports, adapters, services; offline; scale) |
 | Decisions | `docs/adr/` (why things are the way they are) |
 | Specs | `openspec/` (planned and active changes) |
 | Skills | `.agents/skills/` (`.claude/skills` points here) |
 | Web app (reference) | `learn-quran-with-ai`: same ports, same data, same invariants. Port a feature from there rather than reinventing it |
 
-**Commands** (from the repo root): `make build`, `make test`, `make check` (build and run unit tests on the iPhone 17 simulator).
+**Commands** (from the repo root, on a Mac): `make setup`, `make build`, `make test-kit` (package tests only, fast), `make check` (module graph and all tests on the iPhone 17 simulator), `make contract` (copy the web's data fixtures), `make strings` (regenerate UI text from the web's `en.json`).
 
 
 ## Pick the right workflow
 
+- **A task file from `docs/tasks/`** → follow it exactly: do the lowest
+  open task whose dependencies are done, touch only the files it lists, keep
+  the ports and contracts it gives, and finish with `make check`. If the task
+  is marked **Architect review**, stop after the plan and ask the maintainer.
+  Never change a port, the data contract or `INVARIANTS.md` from a task.
 - **Bug, crash, ANR/hang, slow screen** → `incident-response` skill.
 - **Feature, refactor, architecture** → `feature-design` skill (OpenSpec:
   propose → approval → apply → archive).
@@ -52,8 +59,8 @@ and wait for approval when the skill says so.
   - files of 200–600 lines at most, split beyond that
   - clear names
   - comments only when they explain *why*
-  - screens never touch the network, files or databases directly: they use ports via `Services`
-- Never commit secrets. Real keys go in a git-ignored `Secrets.xcconfig`.
+  - screens never touch the network, files or databases directly: they use ports wired in `AppContainer`
+- Never commit secrets. Real keys go in the git-ignored `Config/Secrets.xcconfig`.
 - Commit or push only when the developer asks. Before saying something is
   done, run `make check`.
 

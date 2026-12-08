@@ -37,7 +37,7 @@ They match the web app's invariants, adapted to iOS.
 
 ## Code
 9. **Data goes through ports.** Screens and view models never import a network
-   client, file reader or database for app data. They use `Services`.
+   client, file reader or database for app data. They use ports wired in `AppContainer`.
 10. **UI text lives in resources.** No hard-coded user-facing strings
     (NoorQuran/Localizable.xcstrings (String Catalog; Xcode extracts SwiftUI literals into it)). Layout uses leading/trailing, never left/right, so RTL works; check with the scheme's Right-to-Left pseudolanguage.
 11. **Migrations are append-only.** Database schema changes (SwiftData or files in Application Support) add a

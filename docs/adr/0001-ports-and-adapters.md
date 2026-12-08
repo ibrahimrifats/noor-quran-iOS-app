@@ -1,6 +1,6 @@
 # 0001: Ports and adapters for all app data
 
-- Status: accepted
+- Status: accepted (amended by 0003: the code moved into modules, and the wiring point is now `AppContainer`)
 - Date: 2026-12-06
 
 ## Context
