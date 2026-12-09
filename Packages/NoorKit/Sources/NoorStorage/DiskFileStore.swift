@@ -39,6 +39,10 @@ public struct DiskFileStore: FileStore {
     }
 
     public func sizeBytes() async throws -> Int {
+        Self.directorySize(at: root)
+    }
+
+    private static func directorySize(at root: URL) -> Int {
         guard let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.fileSizeKey]) else {
             return 0
         }

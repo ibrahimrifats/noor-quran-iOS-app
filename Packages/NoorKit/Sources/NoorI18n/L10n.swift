@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// A UI text key. The constants (`L10nKey.homeTitle`…) are generated into
 /// L10nKeys.swift from the web's en.json, so a typo is a compile error.
@@ -22,19 +23,47 @@ public struct L10nKey: Hashable, Sendable {
 public enum L10n {
     private static let table = "Noor"
     private static let missing = "\u{0}missing"
+    private static let overrideCode = OSAllocatedUnfairLock<String?>(initialState: nil)
+
+    /// All 56 bundled UI language codes (e.g. "ar", "bn", "en", "ur"…).
+    public static let supportedLanguageCodes: [String] = {
+        let urls = Bundle.module.urls(forResourcesWithExtension: "lproj", subdirectory: nil) ?? []
+        return urls
+            .map { $0.deletingPathExtension().lastPathComponent }
+            .filter { $0 != "Base" }
+            .sorted()
+    }()
+
+    /// Overrides the active UI language at runtime (nil follows the system locale).
+    public static func setLanguage(_ code: String?) {
+        overrideCode.withLock { $0 = code }
+    }
+
+    public static func activeLanguageCode() -> String {
+        overrideCode.withLock { $0 }
+            ?? Locale.current.language.languageCode?.identifier
+            ?? "en"
+    }
 
     public static func text(_ key: L10nKey, _ arguments: any CVarArg...) -> String {
-        var format = Bundle.module.localizedString(forKey: key.key, value: missing, table: table)
+        let code = overrideCode.withLock { $0 }
+        let bundle = code.flatMap(bundleFor) ?? Bundle.module
+        var format = bundle.localizedString(forKey: key.key, value: missing, table: table)
         if format == missing { format = english(key) }
         guard !arguments.isEmpty else { return format }
+        let locale = code.map(Locale.init(identifier:)) ?? Locale.current
         // With a locale, Foundation applies the .stringsdict plural rules for that language.
-        return String(format: format, locale: Locale.current, arguments: arguments)
+        return String(format: format, locale: locale, arguments: arguments)
+    }
+
+    private static func bundleFor(_ code: String) -> Bundle? {
+        guard let path = Bundle.module.path(forResource: code, ofType: "lproj") else { return nil }
+        return Bundle(path: path)
     }
 
     /// The English text, for a key the reader's language hasn't translated yet.
     private static func english(_ key: L10nKey) -> String {
-        guard let path = Bundle.module.path(forResource: "en", ofType: "lproj"),
-              let bundle = Bundle(path: path) else { return key.key }
+        guard let bundle = bundleFor("en") else { return key.key }
         return bundle.localizedString(forKey: key.key, value: key.key, table: table)
     }
 }

@@ -16,17 +16,20 @@ public struct CachedQuranDataFiles: QuranDataFiles {
     private let http: any HTTPClient
     private let cache: any FileStore
     private let downloads: any FileStore
+    private let bundled: (@Sendable (String) -> Data?)?
     private let maxAge: TimeInterval
     private let now: @Sendable () -> Date
 
     public init(
         config: any AppConfigSource, http: any HTTPClient, cache: any FileStore, downloads: any FileStore,
+        bundled: (@Sendable (String) -> Data?)? = nil,
         maxAge: TimeInterval = 24 * 60 * 60, now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.config = config
         self.http = http
         self.cache = cache
         self.downloads = downloads
+        self.bundled = bundled
         self.maxAge = maxAge
         self.now = now
     }
@@ -36,6 +39,10 @@ public struct CachedQuranDataFiles: QuranDataFiles {
 
         let cached = try await cache.read(path)
         if let cached, now().timeIntervalSince(cached.savedAt) < maxAge { return cached.data }
+
+        if BundledQuranFiles.isImmutableBundled(path), let bundledData = bundled?(path) {
+            return bundledData
+        }
 
         for base in await config.current().dataBaseURLs {
             switch await http.get(HTTPRequest(url: "\(base)/\(path)", etag: cached?.etag)) {
@@ -55,6 +62,10 @@ public struct CachedQuranDataFiles: QuranDataFiles {
         if let cached {
             NoorLog.info("Data", "\(path): offline, using the saved copy")
             return cached.data
+        }
+        if let bundledData = bundled?(path) {
+            NoorLog.info("Data", "\(path): offline, using the bundled copy")
+            return bundledData
         }
         throw DataUnavailable(path: path)
     }

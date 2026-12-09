@@ -10,4 +10,8 @@ public protocol QuranDataFiles: Sendable {
 
 public struct DataUnavailable: Error, Equatable {
     public let path: String
+
+    public init(path: String) {
+        self.path = path
+    }
 }

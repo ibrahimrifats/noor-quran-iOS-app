@@ -81,7 +81,7 @@ struct TranslationSurahDTO: Decodable, Sendable {
 struct WordsSurahDTO: Decodable, Sendable {
     struct Ayah: Decodable, Sendable {
         let ayah: Int
-        let words: [String]
+        let words: [String?]
     }
 
     let surah: Int

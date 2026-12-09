@@ -41,6 +41,19 @@ public struct StaticScriptureReader: ScriptureReader {
         return SurahText(surah: surah, translationId: resolvedId, ayat: ayat)
     }
 
+    public func indopakWords(surah: Int) async throws -> [[String]]? {
+        guard Surah.numbers.contains(surah) else { return nil }
+        do {
+            let data = try await files.get("arabic-indopak/\(surah).json")
+            let dto = try JSONDecoder().decode(WordsSurahDTO.self, from: data)
+            return dto.ayat
+                .sorted { $0.ayah < $1.ayah }
+                .map { $0.words.map { $0 ?? "" } }
+        } catch is DataUnavailable {
+            return nil
+        }
+    }
+
     private func loadTranslation(surah: Int, translationId: String) async throws -> (String, TranslationSurahDTO) {
         let decoder = JSONDecoder()
         do {
