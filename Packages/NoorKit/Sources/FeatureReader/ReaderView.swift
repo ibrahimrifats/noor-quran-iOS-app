@@ -1,17 +1,37 @@
+import NoorData
 import NoorDesign
 import NoorI18n
 import NoorModel
+import NoorRecitation
 import SwiftUI
 
-/// The core Quran reading screen (Tasks 003, 005, 006, 007).
+/// The core Quran reading screen with Read, Read with AI, and Memorize modes.
 public struct ReaderView: View {
     @State private var model: ReaderViewModel
+    @State private var mode: ReaderMode
+    @State private var practice: PracticeController
+    @State private var revealedAyat: Set<Int> = []
     @State private var showSettings = false
+    @State private var tafseerAyah: Int?
+    private let tafseerReader: (any TafseerReader)?
     private let onNavigateSurah: ((Int) -> Void)?
+    private let onOpenFlow: ((Int) -> Void)?
 
-    public init(model: ReaderViewModel, onNavigateSurah: ((Int) -> Void)? = nil) {
+    public init(
+        model: ReaderViewModel,
+        initialMode: ReaderMode = .read,
+        pronunciation: any PronunciationEngine = MockPronunciationEngine(),
+        activity: (any ActivityStore)? = nil,
+        tafseer: (any TafseerReader)? = nil,
+        onNavigateSurah: ((Int) -> Void)? = nil,
+        onOpenFlow: ((Int) -> Void)? = nil
+    ) {
         _model = State(initialValue: model)
+        _mode = State(initialValue: initialMode)
+        _practice = State(initialValue: PracticeController(engine: pronunciation, activity: activity))
+        self.tafseerReader = tafseer
         self.onNavigateSurah = onNavigateSurah
+        self.onOpenFlow = onOpenFlow
     }
 
     public var body: some View {
@@ -39,7 +59,15 @@ public struct ReaderView: View {
         .background(NoorTheme.groupedBackground)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if let onOpenFlow {
+                    Button {
+                        onOpenFlow(model.surahNumber)
+                    } label: {
+                        Image(systemName: "rectangle.stack.fill")
+                    }
+                    .accessibilityLabel(L10n.text(.readerViewsFlow))
+                }
                 Button {
                     showSettings = true
                 } label: {
@@ -52,21 +80,69 @@ public struct ReaderView: View {
             ReaderSettingsSheet(model: model)
                 .presentationDetents([.medium, .large])
         }
+        .sheet(isPresented: Binding(
+            get: { tafseerAyah != nil },
+            set: { if !$0 { tafseerAyah = nil } }
+        )) {
+            if let ayahNum = tafseerAyah,
+               let tafseerReader,
+               case let .ready(surah, _, _) = model.state {
+                TafseerSheet(
+                    surah: surah,
+                    ayahNumber: ayahNum,
+                    languageCode: model.languageCode,
+                    reader: tafseerReader
+                )
+                .presentationDetents([.medium, .large])
+            }
+        }
         .task(id: model.surahNumber) {
             await model.load()
+        }
+        .onChange(of: mode) { _, newMode in
+            if newMode == .read {
+                practice.reset()
+            }
+            if newMode == .memorize {
+                revealedAyat.removeAll()
+            }
         }
     }
 
     private func surahContent(surah: Surah, text: SurahText, credit: String) -> some View {
-        List {
+        let allNumbers = text.ayat.map(\.number)
+        let allRevealed = !allNumbers.isEmpty && revealedAyat.count >= allNumbers.count
+
+        return List {
             Section {
+                Picker(L10n.text(.readerModeLabel), selection: $mode) {
+                    Text(L10n.text(.readerModesRead)).tag(ReaderMode.read)
+                    Text(L10n.text(.readerModesAi)).tag(ReaderMode.ai)
+                    Text(L10n.text(.readerModesMemorize)).tag(ReaderMode.memorize)
+                }
+                .pickerStyle(.segmented)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+
+                Picker(L10n.text(.settingsContent), selection: Binding(
+                    get: { model.settings.showTranslation },
+                    set: { show in Task { await model.updateSettings { $0.showTranslation = show } } }
+                )) {
+                    Text("\(L10n.text(.settingsArabic)) + \(L10n.text(.settingsTranslation))").tag(true)
+                    Text(L10n.text(.settingsArabic)).tag(false)
+                }
+                .pickerStyle(.segmented)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 2, leading: 0, bottom: 8, trailing: 0))
+
                 surahBanner(surah: surah)
                     .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0))
             }
 
             Section {
                 ForEach(text.ayat) { ayah in
+                    let isMasked = mode == .memorize && !revealedAyat.contains(ayah.number)
                     AyahRow(
                         surahNumber: surah.number,
                         ayah: ayah,
@@ -74,7 +150,18 @@ public struct ReaderView: View {
                         arabicWords: model.arabicWords(for: ayah),
                         ayahWords: model.wordsByAyah[ayah.number],
                         settings: model.settings,
-                        script: model.effectiveScript
+                        script: model.effectiveScript,
+                        isMasked: isMasked,
+                        onTogglePeek: mode == .memorize ? {
+                            if revealedAyat.contains(ayah.number) {
+                                revealedAyat.remove(ayah.number)
+                            } else {
+                                revealedAyat.insert(ayah.number)
+                            }
+                        } : nil,
+                        onOpenTafseer: tafseerReader != nil ? {
+                            tafseerAyah = ayah.number
+                        } : nil
                     )
                 }
             }
@@ -86,37 +173,50 @@ public struct ReaderView: View {
         }
         .listStyle(.insetGrouped)
         .navigationTitle(surah.nameTransliterated)
+        .safeAreaInset(edge: .bottom) {
+            if mode == .ai || mode == .memorize {
+                MicDockView(
+                    mode: mode,
+                    controller: practice,
+                    surahNumber: surah.number,
+                    ayahNumbers: allNumbers,
+                    allRevealed: allRevealed,
+                    onToggleRevealAll: {
+                        if allRevealed {
+                            revealedAyat.removeAll()
+                        } else {
+                            revealedAyat = Set(allNumbers)
+                        }
+                    }
+                )
+            }
+        }
     }
 
     private func surahBanner(surah: Surah) -> some View {
-        VStack(spacing: 8) {
-            Text(surah.nameArabic)
-                .font(QuranTypography.arabic(model.effectiveScript, size: 34))
-                .foregroundStyle(.primary)
+        ZStack {
+            RoundedRectangle(cornerRadius: 10)
+                .fill(NoorTheme.subtleTint)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .strokeBorder(NoorTheme.gold, lineWidth: 1.4)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 7)
+                        .strokeBorder(NoorTheme.gold.opacity(0.45), lineWidth: 0.7)
+                        .padding(4)
+                )
 
-            Text(surah.nameTransliterated)
-                .font(.title3.bold())
-
-            Text(surah.nameTranslated)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-
-            HStack(spacing: 12) {
-                Label("\(surah.ayahCount.formatted()) \(L10n.text(.surahsAyatUnit))", systemImage: "text.alignright")
-                Label("\(L10n.text(.surahsJuzPrefix)) \(surah.juz)", systemImage: "bookmark")
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .padding(.top, 2)
+            Text("سورة \(surah.nameArabic)")
+                .font(QuranTypography.arabic(model.effectiveScript, size: 26))
+                .foregroundStyle(NoorTheme.gold)
+                .padding(.horizontal, 28)
+                .padding(.vertical, 8)
+                .background(NoorTheme.cardBackground, in: Capsule())
+                .overlay(Capsule().strokeBorder(NoorTheme.gold, lineWidth: 1))
+                .padding(.vertical, 10)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 20)
-        .padding(.horizontal, 16)
-        .background(NoorTheme.cardBackground, in: RoundedRectangle(cornerRadius: 16))
-        .overlay(
-            RoundedRectangle(cornerRadius: 16)
-                .strokeBorder(NoorTheme.accent.opacity(0.18), lineWidth: 1)
-        )
     }
 
     private func creditFooter(credit: String) -> some View {

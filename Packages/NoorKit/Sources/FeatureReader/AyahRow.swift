@@ -1,10 +1,11 @@
 import NoorDesign
+import NoorI18n
 import NoorModel
 import SwiftUI
 
 /// Renders a single ayah following Apple HIG: clean spacing, subtle ayah badge,
 /// right-aligned Quran typography, optional word-by-word grid, transliteration,
-/// translation, and plain-text footnotes (INVARIANTS: never HTML).
+/// translation, plain-text footnotes, and Memorize mode Peek/Hide.
 public struct AyahRow: View {
     public let surahNumber: Int
     public let ayah: AyahText
@@ -13,6 +14,9 @@ public struct AyahRow: View {
     public let ayahWords: AyahWords?
     public let settings: ReaderSettings
     public let script: ArabicScript
+    public let isMasked: Bool
+    public let onTogglePeek: (() -> Void)?
+    public let onOpenTafseer: (() -> Void)?
 
     public init(
         surahNumber: Int,
@@ -21,7 +25,10 @@ public struct AyahRow: View {
         arabicWords: [String],
         ayahWords: AyahWords?,
         settings: ReaderSettings,
-        script: ArabicScript
+        script: ArabicScript,
+        isMasked: Bool = false,
+        onTogglePeek: (() -> Void)? = nil,
+        onOpenTafseer: (() -> Void)? = nil
     ) {
         self.surahNumber = surahNumber
         self.ayah = ayah
@@ -30,6 +37,9 @@ public struct AyahRow: View {
         self.ayahWords = ayahWords
         self.settings = settings
         self.script = script
+        self.isMasked = isMasked
+        self.onTogglePeek = onTogglePeek
+        self.onOpenTafseer = onOpenTafseer
     }
 
     public var body: some View {
@@ -42,24 +52,43 @@ public struct AyahRow: View {
                     .padding(.vertical, 4)
                     .background(NoorTheme.subtleTint, in: Capsule())
                 Spacer()
+                if let onTogglePeek {
+                    Button(action: onTogglePeek) {
+                        Label(
+                            isMasked ? L10n.text(.readerPeek) : L10n.text(.readerHide),
+                            systemImage: isMasked ? "eye" : "eye.slash"
+                        )
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(NoorTheme.accent)
+                    }
+                    .buttonStyle(.plain)
+                }
             }
 
             if settings.showArabic {
-                if settings.showWordByWord, let ayahWords, !arabicWords.isEmpty {
-                    WordGrid(
-                        words: buildWordItems(ayahWords: ayahWords),
-                        script: script,
-                        arabicFontSize: CGFloat(settings.effectiveArabicFontSize),
-                        showTransliteration: settings.showTransliteration,
-                        showGloss: true
-                    )
-                } else {
-                    Text(arabicText)
-                        .font(QuranTypography.arabic(script, size: CGFloat(settings.effectiveArabicFontSize)))
-                        .multilineTextAlignment(.trailing)
-                        .lineSpacing(12)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .environment(\.layoutDirection, .rightToLeft)
+                Group {
+                    if settings.showWordByWord, let ayahWords, !arabicWords.isEmpty {
+                        WordGrid(
+                            words: buildWordItems(ayahWords: ayahWords),
+                            script: script,
+                            arabicFontSize: CGFloat(settings.effectiveArabicFontSize),
+                            showTransliteration: settings.showTransliteration,
+                            showGloss: true
+                        )
+                    } else {
+                        Text(arabicText)
+                            .font(QuranTypography.arabic(script, size: CGFloat(settings.effectiveArabicFontSize)))
+                            .multilineTextAlignment(.trailing)
+                            .lineSpacing(12)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                            .environment(\.layoutDirection, .rightToLeft)
+                    }
+                }
+                .blur(radius: isMasked ? 12 : 0)
+                .opacity(isMasked ? 0.35 : 1)
+                .animation(.easeInOut(duration: 0.2), value: isMasked)
+                .onTapGesture {
+                    onTogglePeek?()
                 }
             }
 
@@ -82,10 +111,23 @@ public struct AyahRow: View {
             if settings.showTranslation, let footnotes = ayah.footnotes, !footnotes.isEmpty {
                 Text(footnotes)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(NoorTheme.muted)
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(NoorTheme.groupedBackground, in: RoundedRectangle(cornerRadius: 8))
+            }
+
+            if let onOpenTafseer {
+                HStack(spacing: 16) {
+                    Button(action: onOpenTafseer) {
+                        Label(L10n.text(.tafseerTitle), systemImage: "book")
+                    }
+                    Spacer()
+                }
+                .font(.caption.weight(.medium))
+                .foregroundStyle(NoorTheme.muted)
+                .buttonStyle(.plain)
+                .padding(.top, 2)
             }
         }
         .padding(.vertical, 12)
