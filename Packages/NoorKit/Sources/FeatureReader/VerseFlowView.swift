@@ -32,6 +32,9 @@ public struct VerseFlowView: View {
     private let likes: any LikeStore
     private let languageCode: String
     private let onOpenListReader: ((Int) -> Void)?
+    /// True when shown as a tab: there is nothing to dismiss, and the tab bar
+    /// owns the bottom edge, so the pager must stay above it.
+    private let embeddedInTab: Bool
     @Environment(\.dismiss) private var dismiss
 
     public init(
@@ -45,6 +48,7 @@ public struct VerseFlowView: View {
         bookmarks: any BookmarkStore = InMemoryBookmarkStore(),
         likes: any LikeStore = InMemoryLikeStore(),
         languageCode: String = "en",
+        embeddedInTab: Bool = false,
         onOpenListReader: ((Int) -> Void)? = nil
     ) {
         _surahNumber = State(initialValue: initialSurah)
@@ -67,6 +71,7 @@ public struct VerseFlowView: View {
         self.likes = likes
         self.languageCode = languageCode
         self.onOpenListReader = onOpenListReader
+        self.embeddedInTab = embeddedInTab
     }
 
     public var body: some View {
@@ -170,7 +175,7 @@ public struct VerseFlowView: View {
         .scrollIndicators(.hidden)
         .scrollTargetBehavior(.paging)
         .scrollPosition(id: $activeAyah)
-        .ignoresSafeArea(edges: .bottom)
+        .ignoresSafeArea(edges: embeddedInTab ? [] : .bottom)
     }
 
     private func versePage(surah: Surah, ayah: AyahText, credit: String) -> some View {
@@ -315,13 +320,15 @@ public struct VerseFlowView: View {
     private func topFloatingBar(surah: Surah) -> some View {
         VStack {
             HStack(spacing: 8) {
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "chevron.backward")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(width: 36, height: 36)
-                        .background(.ultraThinMaterial, in: Circle())
+                if !embeddedInTab {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "chevron.backward")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(width: 36, height: 36)
+                            .background(.ultraThinMaterial, in: Circle())
+                    }
                 }
 
                 Button {

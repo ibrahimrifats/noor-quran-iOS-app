@@ -1,7 +1,6 @@
 import FeatureDashboard
 import FeatureFeedback
 import FeatureHome
-import FeatureLearn
 import FeatureOnboarding
 import FeatureProfile
 import FeatureRamadan
@@ -13,7 +12,7 @@ import SwiftUI
 
 private enum AppTab: Hashable {
     case home
-    case learn
+    case flow
     case dashboard
     case profile
 }
@@ -25,7 +24,6 @@ struct RootView: View {
     let container: AppContainer
     @State private var selectedTab: AppTab = .home
     @State private var homePath: [ReaderDestination] = []
-    @State private var learnPath: [ReaderDestination] = []
     @State private var settings: ReaderSettings = .default
     @State private var isLoaded = false
     @State private var showRamadan = false
@@ -133,20 +131,29 @@ struct RootView: View {
             }
             .tag(AppTab.home)
 
-            NavigationStack(path: $learnPath) {
-                LearnView(
-                    catalog: container.surahs,
-                    onOpenReader: { learnPath.append($0) },
-                    onOpenRamadan: { showRamadan = true }
-                )
-                .navigationDestination(for: ReaderDestination.self) { destination in
-                    readerView(for: destination, path: $learnPath)
+            // Same name and icon as the Verse Flow button at the top right of
+            // Home and the reader, so readers recognise it as the same screen.
+            VerseFlowView(
+                initialSurah: 1,
+                catalog: container.surahs,
+                scripture: container.scripture,
+                translations: container.translations,
+                settings: container.settings,
+                wordByWord: container.wordByWord,
+                tafseer: container.tafseer,
+                bookmarks: container.bookmarks,
+                likes: container.likes,
+                languageCode: settings.effectiveLanguageCode,
+                embeddedInTab: true,
+                onOpenListReader: { surah in
+                    selectedTab = .home
+                    homePath = [ReaderDestination(surahNumber: surah, mode: .read)]
                 }
-            }
+            )
             .tabItem {
-                Label(L10n.text(.tabsLearn), systemImage: "book.fill")
+                Label(L10n.text(.readerViewsFlow), systemImage: "rectangle.stack.fill")
             }
-            .tag(AppTab.learn)
+            .tag(AppTab.flow)
 
             NavigationStack {
                 DashboardView(
