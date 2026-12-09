@@ -1,18 +1,36 @@
+import FeatureDashboard
+import FeatureFeedback
 import FeatureHome
+import FeatureLearn
 import FeatureOnboarding
+import FeatureProfile
+import FeatureRamadan
 import FeatureReader
 import NoorDesign
 import NoorI18n
 import NoorModel
 import SwiftUI
 
+private enum AppTab: Hashable {
+    case home
+    case learn
+    case dashboard
+    case profile
+}
+
 /// Navigation lives here, so features never import each other: a feature
-/// reports "open surah 2", and the root decides which screen that is.
+/// reports "open surah 2 in AI mode" or "open Ramadan plan", and the root
+/// decides which screen or sheet that is.
 struct RootView: View {
     let container: AppContainer
-    @State private var path: [Int] = []
+    @State private var selectedTab: AppTab = .home
+    @State private var homePath: [ReaderDestination] = []
+    @State private var learnPath: [ReaderDestination] = []
     @State private var settings: ReaderSettings = .default
     @State private var isLoaded = false
+    @State private var showRamadan = false
+    @State private var flowSurah: Int?
+    @State private var feedbackPagePath: String?
 
     var body: some View {
         Group {
@@ -32,29 +50,7 @@ struct RootView: View {
                     )
                 )
             } else {
-                NavigationStack(path: $path) {
-                    HomeView(model: HomeViewModel(catalog: container.surahs))
-                        .navigationDestination(for: Int.self) { surahNumber in
-                            ReaderView(
-                                model: ReaderViewModel(
-                                    surah: surahNumber,
-                                    catalog: container.surahs,
-                                    reader: container.scripture,
-                                    translations: container.translations,
-                                    languageCode: settings.effectiveLanguageCode,
-                                    settings: container.settings,
-                                    wordByWord: container.wordByWord
-                                ),
-                                onNavigateSurah: { next in
-                                    if !path.isEmpty {
-                                        path[path.count - 1] = next
-                                    } else {
-                                        path.append(next)
-                                    }
-                                }
-                            )
-                        }
-                }
+                mainTabs
             }
         }
         .tint(NoorTheme.accent)
@@ -62,6 +58,46 @@ struct RootView: View {
             \.layoutDirection,
             LocaleDefaults.isRightToLeft(settings.effectiveLanguageCode) ? .rightToLeft : .leftToRight
         )
+        .fullScreenCover(isPresented: Binding(
+            get: { flowSurah != nil },
+            set: { if !$0 { flowSurah = nil } }
+        )) {
+            if let initial = flowSurah {
+                VerseFlowView(
+                    initialSurah: initial,
+                    catalog: container.surahs,
+                    scripture: container.scripture,
+                    translations: container.translations,
+                    settings: container.settings,
+                    wordByWord: container.wordByWord,
+                    tafseer: container.tafseer,
+                    bookmarks: container.bookmarks,
+                    likes: container.likes,
+                    languageCode: settings.effectiveLanguageCode,
+                    onOpenListReader: { surah in
+                        selectedTab = .home
+                        homePath = [ReaderDestination(surahNumber: surah, mode: .read)]
+                    }
+                )
+            }
+        }
+        .sheet(isPresented: $showRamadan) {
+            RamadanPlannerView(
+                model: RamadanViewModel(store: container.ramadan),
+                onOpenReader: { destination in
+                    selectedTab = .home
+                    homePath = [destination]
+                }
+            )
+        }
+        .sheet(isPresented: Binding(
+            get: { feedbackPagePath != nil },
+            set: { if !$0 { feedbackPagePath = nil } }
+        )) {
+            if let page = feedbackPagePath {
+                FeedbackSheet(model: FeedbackViewModel(sender: container.feedback, pagePath: page))
+            }
+        }
         .task {
             let current = await container.settings.current()
             if let code = current.appLanguageCode {
@@ -77,5 +113,96 @@ struct RootView: View {
                 settings = updated
             }
         }
+    }
+
+    private var mainTabs: some View {
+        TabView(selection: $selectedTab) {
+            NavigationStack(path: $homePath) {
+                HomeView(
+                    model: HomeViewModel(catalog: container.surahs),
+                    onOpenRamadan: { showRamadan = true },
+                    onOpenFlow: { flowSurah = $0 },
+                    onOpenReader: { homePath.append($0) }
+                )
+                .navigationDestination(for: ReaderDestination.self) { destination in
+                    readerView(for: destination, path: $homePath)
+                }
+            }
+            .tabItem {
+                Label(L10n.text(.tabsHome), systemImage: "house.fill")
+            }
+            .tag(AppTab.home)
+
+            NavigationStack(path: $learnPath) {
+                LearnView(
+                    catalog: container.surahs,
+                    onOpenReader: { learnPath.append($0) },
+                    onOpenRamadan: { showRamadan = true }
+                )
+                .navigationDestination(for: ReaderDestination.self) { destination in
+                    readerView(for: destination, path: $learnPath)
+                }
+            }
+            .tabItem {
+                Label(L10n.text(.tabsLearn), systemImage: "book.fill")
+            }
+            .tag(AppTab.learn)
+
+            NavigationStack {
+                DashboardView(
+                    model: DashboardViewModel(activity: container.activity, ramadan: container.ramadan),
+                    onOpenRamadan: { showRamadan = true },
+                    onOpenFeedback: { feedbackPagePath = "dashboard" },
+                    onStartReading: {
+                        selectedTab = .home
+                        homePath = [ReaderDestination(surahNumber: 1, mode: .read)]
+                    }
+                )
+            }
+            .tabItem {
+                Label(L10n.text(.tabsDashboard), systemImage: "chart.bar.fill")
+            }
+            .tag(AppTab.dashboard)
+
+            NavigationStack {
+                ProfileView(
+                    model: ProfileViewModel(auth: container.auth, settings: container.settings),
+                    onOpenFeedback: { feedbackPagePath = "profile" }
+                )
+            }
+            .tabItem {
+                Label(L10n.text(.tabsProfile), systemImage: "person.crop.circle.fill")
+            }
+            .tag(AppTab.profile)
+        }
+    }
+
+    private func readerView(for destination: ReaderDestination, path: Binding<[ReaderDestination]>) -> some View {
+        ReaderView(
+            model: ReaderViewModel(
+                surah: destination.surahNumber,
+                catalog: container.surahs,
+                reader: container.scripture,
+                translations: container.translations,
+                languageCode: settings.effectiveLanguageCode,
+                settings: container.settings,
+                wordByWord: container.wordByWord
+            ),
+            initialMode: destination.mode,
+            pronunciation: container.pronunciation,
+            activity: container.activity,
+            tafseer: container.tafseer,
+            onNavigateSurah: { next in
+                let nextDestination = ReaderDestination(surahNumber: next, mode: destination.mode)
+                if !path.wrappedValue.isEmpty {
+                    path.wrappedValue[path.wrappedValue.count - 1] = nextDestination
+                } else {
+                    path.wrappedValue.append(nextDestination)
+                }
+            },
+            onOpenFlow: { surah in
+                flowSurah = surah
+            }
+        )
     }
 }

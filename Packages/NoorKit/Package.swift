@@ -15,10 +15,15 @@ let package = Package(
             name: "NoorKit",
             targets: [
                 "NoorCommon", "NoorModel", "NoorNetwork", "NoorStorage", "NoorData",
-                "NoorAuth", "NoorAudio", "NoorRecitation", "NoorI18n", "NoorDesign",
+                "NoorAuth", "NoorAudio", "NoorRecitation", "NoorRecitationQuranLab", "NoorI18n", "NoorDesign",
                 "FeatureHome", "FeatureReader", "FeatureOnboarding",
+                "FeatureLearn", "FeatureDashboard", "FeatureProfile",
+                "FeatureRamadan", "FeatureFeedback",
             ]
         ),
+    ],
+    dependencies: [
+        .package(url: "https://github.com/Quran-Lab/tajweedformer-apple", from: "4.1.0"),
     ],
     targets: [
         // Core
@@ -38,13 +43,27 @@ let package = Package(
         .target(name: "NoorAuth", dependencies: ["NoorModel", "NoorCommon"]),
         .target(name: "NoorAudio", dependencies: ["NoorModel", "NoorCommon"]),
         .target(name: "NoorRecitation", dependencies: ["NoorModel"]),
+        .target(
+            name: "NoorRecitationQuranLab",
+            dependencies: [
+                "NoorModel",
+                "NoorCommon",
+                "NoorRecitation",
+                .product(name: "TajweedFormer", package: "tajweedformer-apple"),
+            ]
+        ),
         .target(name: "NoorI18n", dependencies: ["NoorModel"], resources: [.process("Resources")]),
         .target(name: "NoorDesign", dependencies: ["NoorModel"], resources: [.copy("Resources/Fonts")]),
 
         // Features: screens. Each depends on ports, design and text only.
         .target(name: "FeatureHome", dependencies: ["NoorModel", "NoorData", "NoorDesign", "NoorI18n"]),
-        .target(name: "FeatureReader", dependencies: ["NoorModel", "NoorData", "NoorDesign", "NoorI18n"]),
+        .target(name: "FeatureReader", dependencies: ["NoorModel", "NoorData", "NoorRecitation", "NoorDesign", "NoorI18n"]),
         .target(name: "FeatureOnboarding", dependencies: ["NoorModel", "NoorData", "NoorAuth", "NoorDesign", "NoorI18n"]),
+        .target(name: "FeatureLearn", dependencies: ["NoorModel", "NoorData", "NoorDesign", "NoorI18n"]),
+        .target(name: "FeatureDashboard", dependencies: ["NoorModel", "NoorData", "NoorDesign", "NoorI18n"]),
+        .target(name: "FeatureProfile", dependencies: ["NoorModel", "NoorData", "NoorAuth", "NoorDesign", "NoorI18n"]),
+        .target(name: "FeatureRamadan", dependencies: ["NoorModel", "NoorData", "NoorDesign", "NoorI18n"]),
+        .target(name: "FeatureFeedback", dependencies: ["NoorModel", "NoorData", "NoorDesign", "NoorI18n"]),
 
         // Tests
         .testTarget(name: "NoorNetworkTests", dependencies: ["NoorNetwork"]),
@@ -58,6 +77,11 @@ let package = Package(
         .testTarget(name: "NoorAudioTests", dependencies: ["NoorAudio"]),
         .testTarget(name: "NoorI18nTests", dependencies: ["NoorI18n"]),
         .testTarget(name: "NoorDesignTests", dependencies: ["NoorDesign", "NoorModel"]),
-        .testTarget(name: "FeatureReaderTests", dependencies: ["FeatureReader", "NoorData", "NoorModel"]),
+        .testTarget(name: "FeatureReaderTests", dependencies: ["FeatureReader", "NoorData", "NoorModel", "NoorRecitation"]),
+        .testTarget(
+            name: "NoorRecitationQuranLabTests",
+            dependencies: ["NoorRecitationQuranLab"],
+            resources: [.copy("Fixtures")]
+        ),
     ]
 )

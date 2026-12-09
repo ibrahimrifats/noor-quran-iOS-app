@@ -11,7 +11,15 @@ struct NoorQuranApp: App {
             RootView(container: container)
                 .tint(NoorTheme.accent)
                 // Fresh server settings for the next screens; failures keep the cached copy.
-                .task { await container.appConfig.refresh() }
+                .task {
+                    await container.appConfig.refresh()
+                    #if DEBUG
+                    if UserDefaults.standard.bool(forKey: "QuranLabSample"),
+                       let ql = container.quranLabEngine {
+                        await ql.runSampleClipAndDiagnose()
+                    }
+                    #endif
+                }
         }
     }
 }

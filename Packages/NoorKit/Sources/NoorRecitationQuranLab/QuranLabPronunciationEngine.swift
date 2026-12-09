@@ -1,0 +1,236 @@
+import Foundation
+import NoorCommon
+import NoorModel
+import NoorRecitation
+import TajweedFormer
+
+/// Real on-device pronunciation adapter backed by Quran Lab's TajweedFormer SDK 4.1.0.
+///
+/// Audio never leaves the device. Live chunks show only what the model heard;
+/// post-take feedback uses `RecitationFeedbackEngine` (`ref/engine.md`) with the
+/// loaded model's `calibration` and `reference` data.
+@MainActor
+public final class QuranLabPronunciationEngine: PronunciationEngine {
+    public static let feedbackHeads = [
+        "log_probs",
+        "inter1_log_probs",
+        "timing_log_probs",
+        "attr_qalqalah",
+        "gem",
+    ]
+
+    private let key: String
+    private var client: TajweedClient?
+    private var loadedModel: TajweedModel?
+    private var activeSession: TajweedSession?
+    private var streamTask: Task<Void, Never>?
+    private var activeAyat: [AyahRef] = []
+
+    public private(set) var lastFeedbackSummary: String?
+
+    public init(key: String) {
+        self.key = key
+    }
+
+    public var isReady: Bool {
+        loadedModel != nil
+    }
+
+    /// Calls `client.prefetch()` at app launch so the ~55 MB model downloads
+    /// ahead of the learner's first recitation session.
+    public func prefetchInBackground() {
+        guard !key.isEmpty else { return }
+        Task {
+            do {
+                let c = try ensureClient()
+                try await c.prefetch()
+            } catch {
+                NoorLog.debug("Recitation", "Prefetch skipped: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    public func prepare(progress: @escaping (Double) -> Void) async throws {
+        if loadedModel != nil {
+            progress(1)
+            return
+        }
+        let c = try ensureClient()
+        progress(0.05)
+        try await c.prefetch()
+        progress(0.8)
+        let model = try await c.model()
+        loadedModel = model
+        progress(1)
+    }
+
+    public func start(_ ayat: [AyahRef]) -> AsyncStream<RecitationEvent> {
+        activeAyat = ayat
+        lastFeedbackSummary = nil
+
+        let (stream, continuation) = AsyncStream<RecitationEvent>.makeStream()
+        streamTask?.cancel()
+        streamTask = Task { [weak self] in
+            guard let self else {
+                continuation.finish()
+                return
+            }
+            do {
+                if self.loadedModel == nil {
+                    try await self.prepare(progress: { _ in })
+                }
+                guard let model = self.loadedModel else {
+                    continuation.yield(.failed(.modelUnavailable))
+                    continuation.finish()
+                    return
+                }
+
+                let options = TajweedSessionOptions(
+                    heads: Self.feedbackHeads,
+                    endOnSilenceMs: 1500
+                )
+                let session = try await model.listen(options: options)
+                self.activeSession = session
+                continuation.yield(.listening)
+
+                for await chunk in session.chunks {
+                    if Task.isCancelled { break }
+                    let text = chunk.decoded.text
+                    if !text.isEmpty {
+                        continuation.yield(.heard(text: text, settled: chunk.decoded.isFinal))
+                    }
+                }
+
+                await self.finalizeTake(model: model, session: session)
+                continuation.yield(.ended)
+                continuation.finish()
+            } catch let err as TajweedError {
+                NoorLog.debug("Recitation", "TajweedFormer error: \(err.code)")
+                continuation.yield(.failed(Self.mapFailure(err)))
+                continuation.finish()
+            } catch {
+                continuation.yield(.failed(.unknown))
+                continuation.finish()
+            }
+        }
+        return stream
+    }
+
+    public func stop() {
+        guard let session = activeSession else { return }
+        Task {
+            _ = try? await session.finish()
+        }
+    }
+
+    public func cancel() {
+        streamTask?.cancel()
+        streamTask = nil
+        let session = activeSession
+        activeSession = nil
+        Task {
+            await session?.cancel()
+        }
+    }
+
+    #if DEBUG
+    /// Plays `model.sampleClips[0]` through `model.listen(from:)` with no microphone
+    /// and prints both the final decoded text and `client.diagnose()` (skill steps 7–8).
+    public func runSampleClipAndDiagnose() async {
+        print("[QuranLabSample] Starting sample clip check...")
+        do {
+            let c = try ensureClient()
+            let model = try await c.model()
+            loadedModel = model
+            guard let clip = model.sampleClips.first else {
+                print("[QuranLabSample] No sample clips available.")
+                return
+            }
+            let options = TajweedSessionOptions(
+                heads: Self.feedbackHeads,
+                backend: .cpu,
+                pace: .fast
+            )
+            let session = try await model.listen(from: clip, options: options)
+            var finalText = ""
+            for await chunk in session.chunks {
+                if !chunk.decoded.text.isEmpty {
+                    finalText = chunk.decoded.text
+                }
+            }
+            let heads = try await session.finish()
+            let diag = await c.diagnose()
+            print("[QuranLabSample] Clip: \(clip.name) | Backend: \(session.backend)")
+            print("[QuranLabSample] Heard: \(finalText)")
+            print("[QuranLabSample] Heads frames: log_probs=\(heads["log_probs"]?.frames ?? 0)")
+            print("[QuranLabSample] Diagnose: \(diag)")
+        } catch {
+            print("[QuranLabSample] Error: \(error)")
+            if let c = client {
+                let diag = await c.diagnose()
+                print("[QuranLabSample] Diagnose: \(diag)")
+            }
+        }
+    }
+    #endif
+
+    private func ensureClient() throws -> TajweedClient {
+        if let existing = client { return existing }
+        let created = try TajweedClient(key: key)
+        client = created
+        return created
+    }
+
+    private func finalizeTake(model: TajweedModel, session: TajweedSession) async {
+        defer { activeSession = nil }
+        guard let heads = try? await session.finish() else { return }
+
+        // Report recited ayah range whenever the app knows it (skill rule: Recited ayahs).
+        if let first = activeAyat.first, let last = activeAyat.last, first.surah == last.surah {
+            try? session.reportRecited(surah: first.surah, ayahFrom: first.ayah, ayahTo: last.ayah)
+        }
+
+        // Run calibrated feedback engine after the take when calibration + reference exist.
+        guard let calibration = model.calibration,
+              let reference = model.reference,
+              activeAyat.count == 1,
+              let target = activeAyat.first else {
+            return
+        }
+
+        do {
+            if !reference.isDownloaded {
+                try await reference.fetch()
+            }
+            let ref = try reference.units(surah: target.surah, ayah: target.ayah)
+            var headMap: [String: RecitationFeedbackEngine.HeadMatrix] = [:]
+            for name in Self.feedbackHeads {
+                if let h = heads[name] {
+                    headMap[name] = RecitationFeedbackEngine.HeadMatrix(
+                        frames: h.frames,
+                        classes: h.classes,
+                        values: h.values
+                    )
+                }
+            }
+            let output = try RecitationFeedbackEngine.evaluate(.init(
+                heads: headMap,
+                calibrationJSON: calibration.data,
+                context: model.defaultContext,
+                units: ref.units
+            ))
+            let flags = output.mustFlag["strict"] ?? []
+            lastFeedbackSummary = flags.isEmpty ? nil : "\(flags.count)"
+        } catch {
+            NoorLog.debug("Recitation", "Post-take feedback skipped: \(error.localizedDescription)")
+        }
+    }
+
+    private static func mapFailure(_ error: TajweedError) -> RecitationFailure {
+        switch error.code {
+        case "microphone_denied": return .microphoneDenied
+        case "runtime_unsupported": return .deviceUnsupported
+        default: return .modelUnavailable
+        }
+    }
+}

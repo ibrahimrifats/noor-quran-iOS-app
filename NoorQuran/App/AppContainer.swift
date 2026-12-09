@@ -3,6 +3,7 @@ import NoorAuth
 import NoorData
 import NoorNetwork
 import NoorRecitation
+import NoorRecitationQuranLab
 import NoorStorage
 
 /// Composition root: the only place that decides which adapter backs each
@@ -18,10 +19,17 @@ final class AppContainer {
     let scripture: any ScriptureReader
     let translations: any TranslationCatalog
     let wordByWord: any WordByWordReader
+    let tafseer: any TafseerReader
+    let bookmarks: any BookmarkStore
+    let likes: any LikeStore
     let settings: any SettingsStore
     let auth: any AuthSession
-    /// The mock until the Quran Lab SDK task lands (docs/tasks/026).
+    let activity: any ActivityStore
+    let ramadan: any RamadanPlanStore
+    let feedback: any FeedbackSender
+    /// Real Quran Lab TajweedFormer SDK adapter when `QURANLAB_KEY` is configured.
     let pronunciation: any PronunciationEngine
+    let quranLabEngine: QuranLabPronunciationEngine?
 
     init(secrets: BuildSecrets = .fromInfoPlist()) {
         let webOrigin = secrets.webOrigin.hasSuffix("/") ? String(secrets.webOrigin.dropLast()) : secrets.webOrigin
@@ -61,11 +69,29 @@ final class AppContainer {
         scripture = StaticScriptureReader(files: quranFiles)
         translations = StaticTranslationCatalog(files: quranFiles)
         wordByWord = StaticWordByWordReader(files: quranFiles)
+        tafseer = APITafseerReader(config: appConfig, http: http, cache: storage.cache)
+        bookmarks = UserDefaultsBookmarkStore()
+        likes = UserDefaultsLikeStore()
         settings = UserDefaultsSettingsStore()
         auth = SupabaseAuthSession(
             supabaseURL: secrets.supabaseURL,
             publishableKey: secrets.supabasePublishableKey
         )
-        pronunciation = MockPronunciationEngine()
+        activity = UserDefaultsActivityStore()
+        ramadan = UserDefaultsRamadanPlanStore()
+        feedback = SupabaseFeedbackSender(
+            supabaseURL: secrets.supabaseURL,
+            publishableKey: secrets.supabasePublishableKey,
+            appVersion: version
+        )
+        if !secrets.quranLabKey.isEmpty {
+            let ql = QuranLabPronunciationEngine(key: secrets.quranLabKey)
+            ql.prefetchInBackground()
+            quranLabEngine = ql
+            pronunciation = ql
+        } else {
+            quranLabEngine = nil
+            pronunciation = MockPronunciationEngine()
+        }
     }
 }

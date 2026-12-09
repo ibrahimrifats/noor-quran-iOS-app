@@ -36,18 +36,18 @@ a mock, UI text in 56 languages, contract fixture tests, CI.
 | [ ] | [012](012-offline-downloads.md) | Offline downloads (translations, tafseer, audio) | 001, 008, 010 | Open |
 | [ ] | [013](013-bookmarks.md) | Bookmarks (saved ayat) | 003 | Open |
 | [ ] | [014](014-continue-reading.md) | Last read and Continue reading | 003, 004 | Open |
-| [ ] | [015](015-activity-dashboard.md) | Reading activity and progress dashboard | 014 | Open |
+| [x] | [015](015-activity-dashboard.md) | Reading activity and progress dashboard | 014 | Open |
 | [ ] | [016](016-search.md) | Search: surahs, juz and ayah references | 003 | Open |
 | [ ] | [017](017-settings-screen.md) | Settings screen | 004, 005, 006 | Open |
-| [ ] | [018](018-language-and-rtl.md) | App language picker and right-to-left layout | 017 | Open |
+| [x] | [018](018-language-and-rtl.md) | App language picker and right-to-left layout | 017 | Open |
 | [x] | [019](019-sign-in.md) | Google sign-in (Supabase, PKCE) | 017 | Architect review |
-| [ ] | [020](020-profile.md) | Profile tab | 019, 015 | Open |
-| [ ] | [021](021-ramadan-planner.md) | Ramadan planner (on device) | 003 | Open |
+| [x] | [020](020-profile.md) | Profile tab | 019, 015 | Open |
+| [x] | [021](021-ramadan-planner.md) | Ramadan planner (on device) | 003 | Open |
 | [ ] | [022](022-ramadan-sync.md) | Ramadan plan sync across devices | 019, 021 | Architect review |
-| [ ] | [023](023-feedback.md) | Feedback form | 017 | Open |
+| [x] | [023](023-feedback.md) | Feedback form | 017 | Open |
 | [ ] | [024](024-verse-cards.md) | Verse cards (share an ayah as an image) | 003, 002 | Open |
-| [ ] | [025](025-practice-ui.md) | Recitation practice screen (with the mock engine) | 003, 010 | Open |
-| [ ] | [026](026-quranlab-sdk.md) | Quran Lab TajweedFormer adapter | 025 | Architect review |
+| [x] | [025](025-practice-ui.md) | Recitation practice screen (with the mock engine) | 003, 010 | Open |
+| [x] | [026](026-quranlab-sdk.md) | Quran Lab TajweedFormer adapter | 025 | Architect review |
 | [ ] | [027](027-diagnostics.md) | Diagnostics screen (debug builds only) | 010, 012 | Open |
 | [ ] | [028](028-release-setup.md) | Store release setup | 017 | Architect review |
 

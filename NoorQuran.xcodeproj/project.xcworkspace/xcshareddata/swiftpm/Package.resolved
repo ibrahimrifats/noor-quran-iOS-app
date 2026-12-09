@@ -1,0 +1,15 @@
+{
+  "originHash" : "79a988a5cddec5fc398e5f30ea54405513597402c9f6da6047223e499601a309",
+  "pins" : [
+    {
+      "identity" : "tajweedformer-apple",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Quran-Lab/tajweedformer-apple",
+      "state" : {
+        "revision" : "28fcb37a809c8b0c854a6eea50aaec567cea5f39",
+        "version" : "4.1.0"
+      }
+    }
+  ],
+  "version" : 3
+}
