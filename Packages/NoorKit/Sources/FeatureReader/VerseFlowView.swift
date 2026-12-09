@@ -282,7 +282,7 @@ public struct VerseFlowView: View {
                         Button {
                             showSettings = true
                         } label: {
-                            Label(L10n.text(.readerSettings), systemImage: "textformat.size")
+                            Label(L10n.text(.readerSettings), systemImage: "gearshape")
                         }
                         if let onOpenListReader {
                             Button {

@@ -71,7 +71,7 @@ public struct ReaderView: View {
                 Button {
                     showSettings = true
                 } label: {
-                    Image(systemName: "textformat.size")
+                    Image(systemName: "gearshape")
                 }
                 .accessibilityLabel(L10n.text(.readerSettings))
             }
