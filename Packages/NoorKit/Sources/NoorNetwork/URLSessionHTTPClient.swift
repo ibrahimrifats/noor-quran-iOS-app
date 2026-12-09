@@ -25,7 +25,7 @@ public struct URLSessionHTTPClient: HTTPClient {
 
     public func get(_ request: HTTPRequest) async -> HTTPResponse {
         guard policy.isAllowed(request.url), let url = URL(string: request.url) else {
-            return .failed(status: nil, reason: "refused non-HTTPS URL")
+            return .refused(reason: "refused non-HTTPS URL")
         }
 
         var urlRequest = URLRequest(url: url)
@@ -35,11 +35,11 @@ public struct URLSessionHTTPClient: HTTPClient {
         do {
             let (bytes, response) = try await session.bytes(for: urlRequest)
             guard let http = response as? HTTPURLResponse else {
-                return .failed(status: nil, reason: "not an HTTP response")
+                return .refused(reason: "not an HTTP response")
             }
             // A redirect may have left HTTPS; the final URL must pass the policy too.
             if let finalURL = http.url?.absoluteString, !policy.isAllowed(finalURL) {
-                return .failed(status: nil, reason: "redirected to a non-HTTPS URL")
+                return .refused(reason: "redirected to a non-HTTPS URL")
             }
             if http.statusCode == 304 { return .notModified }
             guard (200...299).contains(http.statusCode) else {
@@ -56,8 +56,17 @@ public struct URLSessionHTTPClient: HTTPClient {
                 if body.count > maxBodyBytes { return .failed(status: http.statusCode, reason: "body too large") }
             }
             return .ok(body: body, etag: http.value(forHTTPHeaderField: "ETag"))
+        } catch let error as URLError where Self.noRetryCodes.contains(error.code) {
+            return .refused(reason: "URLError \(error.code.rawValue)")
         } catch {
             return .failed(status: nil, reason: String(describing: type(of: error)))
         }
     }
+
+    /// No connection at all, or the caller cancelled: retrying within seconds
+    /// cannot help, and the caller has a saved copy to show instead.
+    /// Timeouts and lost connections stay retryable.
+    static let noRetryCodes: Set<URLError.Code> = [
+        .notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff, .cancelled,
+    ]
 }

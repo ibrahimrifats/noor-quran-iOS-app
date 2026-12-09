@@ -17,6 +17,7 @@ public final class ReaderViewModel {
     public private(set) var settings: ReaderSettings = .default
     public private(set) var indopakByAyah: [Int: [String]] = [:]
     public private(set) var wordsByAyah: [Int: AyahWords] = [:]
+    private var uthmaniWordsByAyah: [Int: [String]] = [:]
     public private(set) var availableGlossLanguages: [String] = []
     public private(set) var currentTranslation: TranslationInfo?
 
@@ -95,33 +96,51 @@ public final class ReaderViewModel {
         return ayah.arabic
     }
 
+    /// Words for the word-by-word grid. Split once per surah (off the main
+    /// thread) rather than on every row render: splitting walks Arabic text
+    /// grapheme by grapheme and allocates one string per word.
     public func arabicWords(for ayah: AyahText) -> [String] {
         if effectiveScript == .indopak, let words = indopakByAyah[ayah.number], !words.isEmpty {
             return words
         }
-        return ayah.arabic.split(whereSeparator: \.isWhitespace).map(String.init)
+        return uthmaniWordsByAyah[ayah.number] ?? Self.split(ayah.arabic)
+    }
+
+    private nonisolated static func split(_ arabic: String) -> [String] {
+        arabic.split(whereSeparator: \.isWhitespace).map(String.init)
+    }
+
+    private nonisolated static func splitWords(_ ayat: [AyahText]) async -> [Int: [String]] {
+        Dictionary(uniqueKeysWithValues: ayat.map { ($0.number, split($0.arabic)) })
     }
 
     private func startObservingSettingsIfNeeded() {
         guard settingsTask == nil else { return }
-        settingsTask = Task { [weak self] in
-            guard let self else { return }
-            for await updated in self.settingsStore.changes() {
-                if Task.isCancelled { break }
-                let previous = self.settings
-                self.settings = updated
-                let translationChanged = previous.translationId(for: self.languageCode) != updated.translationId(for: self.languageCode)
-                let scriptChanged = previous.arabicScript != updated.arabicScript
-                let wordsChanged = previous.showWordByWord != updated.showWordByWord
-                    || previous.showTransliteration != updated.showTransliteration
-                    || previous.wordByWordLanguage(for: self.languageCode) != updated.wordByWordLanguage(for: self.languageCode)
-
-                if translationChanged {
-                    await self.reloadContent()
-                } else if (scriptChanged || wordsChanged), case let .ready(surah, text, _) = self.state {
-                    await self.loadOptionalEnhancements(surah: surah, text: text)
-                }
+        // `self` stays weak across the loop: the settings stream never ends, so a
+        // strong `self` here would keep every reader (and its surah text) alive
+        // for the whole session. A released model ends the loop at the next
+        // change, which also unregisters the stream.
+        settingsTask = Task { [weak self, settingsStore] in
+            for await updated in settingsStore.changes() {
+                guard let self, !Task.isCancelled else { return }
+                await self.apply(updated)
             }
+        }
+    }
+
+    private func apply(_ updated: ReaderSettings) async {
+        let previous = settings
+        settings = updated
+        let translationChanged = previous.translationId(for: languageCode) != updated.translationId(for: languageCode)
+        let scriptChanged = previous.arabicScript != updated.arabicScript
+        let wordsChanged = previous.showWordByWord != updated.showWordByWord
+            || previous.showTransliteration != updated.showTransliteration
+            || previous.wordByWordLanguage(for: languageCode) != updated.wordByWordLanguage(for: languageCode)
+
+        if translationChanged {
+            await reloadContent()
+        } else if (scriptChanged || wordsChanged), case let .ready(surah, text, _) = state {
+            await loadOptionalEnhancements(surah: surah, text: text)
         }
     }
 
@@ -152,6 +171,10 @@ public final class ReaderViewModel {
                 }
                 indopakByAyah = map
             }
+        }
+
+        if settings.showWordByWord, uthmaniWordsByAyah.isEmpty {
+            uthmaniWordsByAyah = await Self.splitWords(text.ayat)
         }
 
         if let wordByWord, (settings.showWordByWord || settings.showTransliteration) {

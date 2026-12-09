@@ -26,11 +26,12 @@ public struct WordGrid: View {
     }
 
     public var body: some View {
-        RTLWrappingLayout(horizontalSpacing: 10, verticalSpacing: 12) {
+        let arabicFont = QuranTypography.arabic(script, size: arabicFontSize)  // once per row, not per word
+        return RTLWrappingLayout(horizontalSpacing: 10, verticalSpacing: 12) {
             ForEach(words) { item in
                 VStack(spacing: 4) {
                     Text(item.arabic)
-                        .font(QuranTypography.arabic(script, size: arabicFontSize))
+                        .font(arabicFont)
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                         .fixedSize()
@@ -66,15 +67,29 @@ struct RTLWrappingLayout: Layout {
     var horizontalSpacing: CGFloat = 8
     var verticalSpacing: CGFloat = 10
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    /// Each word's ideal size, measured once and shared by sizing and placing.
+    /// Sizes use `.unspecified`, so they don't depend on the proposal and stay
+    /// valid until the subviews change (`updateCache`).
+    struct Cache {
+        var sizes: [CGSize]
+    }
+
+    func makeCache(subviews: Subviews) -> Cache {
+        Cache(sizes: subviews.map { $0.sizeThatFits(.unspecified) })
+    }
+
+    func updateCache(_ cache: inout Cache, subviews: Subviews) {
+        cache = makeCache(subviews: subviews)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
         let maxWidth = proposal.width ?? .infinity
         var lineWidth: CGFloat = 0
         var lineHeight: CGFloat = 0
         var totalHeight: CGFloat = 0
         var maxLineWidth: CGFloat = 0
 
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
+        for size in cache.sizes {
             if lineWidth > 0 && lineWidth + horizontalSpacing + size.width > maxWidth {
                 totalHeight += lineHeight + verticalSpacing
                 maxLineWidth = max(maxLineWidth, lineWidth)
@@ -90,13 +105,12 @@ struct RTLWrappingLayout: Layout {
         return CGSize(width: proposal.width ?? maxLineWidth, height: totalHeight)
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
         var cursorX = bounds.maxX
         var cursorY = bounds.minY
         var lineHeight: CGFloat = 0
 
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
+        for (subview, size) in zip(subviews, cache.sizes) {
             if cursorX < bounds.maxX && cursorX - horizontalSpacing - size.width < bounds.minX {
                 cursorY += lineHeight + verticalSpacing
                 cursorX = bounds.maxX

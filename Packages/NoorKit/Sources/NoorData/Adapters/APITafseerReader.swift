@@ -57,6 +57,9 @@ public struct APITafseerReader: TafseerReader {
         case let .failed(status, reason):
             NoorLog.debug("Data", "Tafseer \(url) failed (\(status.map(String.init) ?? reason))")
             throw DataUnavailable(path: cachePath)
+        case let .refused(reason):
+            NoorLog.debug("Data", "Tafseer \(url) refused (\(reason))")
+            throw DataUnavailable(path: cachePath)
         }
     }
 

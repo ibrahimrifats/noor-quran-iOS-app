@@ -1,6 +1,6 @@
 import NoorCommon
 
-/// Retries failures that may pass (offline, 429, 5xx) after 1 s, 2 s and 4 s,
+/// Retries failures that may pass (timeout, lost connection, 429, 5xx) after 1 s, 2 s and 4 s,
 /// then gives up so the caller can show its cached copy (exponential backoff;
 /// the contract allows at most 3 retries so a struggling server isn't hammered).
 /// A decorator: it wraps any `HTTPClient` and changes nothing else.

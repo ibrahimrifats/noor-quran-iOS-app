@@ -182,8 +182,10 @@ public enum RecitationFeedbackEngine {
         let ctcB = CTCContext(mat: matB, frames: headB.frames, classes: headB.classes, path: path)
 
         let fusionObj = (ctxObj["fusion"] as? [String: Any]) ?? (calObj["fusion"] as? [String: Any]) ?? [:]
-        let fusionA = fusionObj["a"] as? [String: Any] ?? [:]
-        let defaultA = (fusionA["default"] as? NSNumber)?.doubleValue ?? 0.5
+        // Typed once here, not cast from `Any` per alternative (thousands per take).
+        let fusionA: [String: Double] = (fusionObj["a"] as? [String: Any] ?? [:])
+            .compactMapValues { ($0 as? NSNumber)?.doubleValue }
+        let defaultA = fusionA["default"] ?? 0.5
         let clipArr = fusionObj["clip"] as? [NSNumber]
         let clipLo = clipArr?.first?.doubleValue ?? -30.0
         let clipHi = (clipArr != nil && clipArr!.count >= 2) ? clipArr![1].doubleValue : 30.0
@@ -212,7 +214,7 @@ public enum RecitationFeedbackEngine {
                 let llrARaw = ctcA.llr(replaceStart: i, replaceEnd: winEnd, with: altWin)
                 let llrBRaw = ctcB.llr(replaceStart: i, replaceEnd: winEnd, with: altWin)
 
-                let a = (fusionA[cls] as? NSNumber)?.doubleValue ?? defaultA
+                let a = fusionA[cls] ?? defaultA
                 var fused = a * llrARaw + (1.0 - a) * llrBRaw
                 if !fused.isFinite { fused = -30.0 }
                 fused = min(max(fused, clipLo), clipHi)
@@ -297,7 +299,7 @@ public enum RecitationFeedbackEngine {
                 for (altWin, cls) in alts {
                     let llrARaw = ctcA.llr(replaceStart: firstIdx, replaceEnd: winEnd, with: altWin)
                     let llrBRaw = ctcB.llr(replaceStart: firstIdx, replaceEnd: winEnd, with: altWin)
-                    let a = (fusionA[cls] as? NSNumber)?.doubleValue ?? defaultA
+                    let a = fusionA[cls] ?? defaultA
                     var fused = a * llrARaw + (1.0 - a) * llrBRaw
                     if !fused.isFinite { fused = -30.0 }
                     fused = min(max(fused, clipLo), clipHi)

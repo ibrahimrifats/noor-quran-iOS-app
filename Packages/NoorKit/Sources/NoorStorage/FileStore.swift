@@ -10,6 +10,17 @@ public protocol FileStore: Sendable {
     func delete(_ path: String) async throws
     /// Total size of everything stored, for Settings ("Downloads: 120 MB").
     func sizeBytes() async throws -> Int
+    /// Marks a stored file as just checked (a 304 said it is unchanged), so
+    /// `savedAt` restarts without rewriting the bytes.
+    func markFresh(_ path: String) async throws
+}
+
+extension FileStore {
+    /// Fallback for stores that can't touch a date: rewrite the same bytes.
+    public func markFresh(_ path: String) async throws {
+        guard let stored = try await read(path) else { return }
+        try await write(path, data: stored.data, etag: stored.etag)
+    }
 }
 
 public struct StoredFile: Equatable, Sendable {

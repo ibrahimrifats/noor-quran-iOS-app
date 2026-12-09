@@ -32,6 +32,13 @@ public struct DiskFileStore: FileStore {
         }
     }
 
+    /// One metadata write instead of rewriting a ~100 KB file.
+    public func markFresh(_ path: String) async throws {
+        let url = try fileURL(path)
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        try FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: url.path)
+    }
+
     public func delete(_ path: String) async throws {
         let url = try fileURL(path)
         try? FileManager.default.removeItem(at: url)

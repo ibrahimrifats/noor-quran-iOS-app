@@ -99,10 +99,14 @@ public struct ReaderView: View {
         .task(id: model.surahNumber) {
             await model.load()
         }
+        // Leaving the reader mid-take must stop the microphone at once, not at
+        // the end-of-silence timer.
+        .onDisappear {
+            practice.reset()
+        }
         .onChange(of: mode) { _, newMode in
-            if newMode == .read {
-                practice.reset()
-            }
+            // Each mode starts its own take; never carry one across modes.
+            practice.reset()
             if newMode == .memorize {
                 revealedAyat.removeAll()
             }
@@ -147,7 +151,7 @@ public struct ReaderView: View {
                         surahNumber: surah.number,
                         ayah: ayah,
                         arabicText: model.arabicDisplayText(for: ayah),
-                        arabicWords: model.arabicWords(for: ayah),
+                        arabicWords: model.settings.showWordByWord ? model.arabicWords(for: ayah) : [],
                         ayahWords: model.wordsByAyah[ayah.number],
                         settings: model.settings,
                         script: model.effectiveScript,
