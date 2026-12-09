@@ -44,7 +44,12 @@ Read `INVARIANTS.md` before changing anything. Those rules are hard limits.
 - **New data feature** (surah reader, translations, tafseer, bookmarks…) → `add-data-feature`.
 - **New UI text or language** → `add-ui-language`.
 - **Speed, startup, memory, app size** → `perf-scale-audit`.
+- **Reviewing code, a PR/diff or a hot path for speed** → `perf-aware-code-review`.
 - **On-device recitation AI** → `quranlab-sdk` (Swift package `TajweedFormer`).
+- **Before a TestFlight/App Store submission, or after a rejection** →
+  `app-store-compliance` (quick scan: `make app-store-check`).
+- **Security question, review or full audit** → `security-audit` (full audit
+  output goes outside the repo; check it with `make security-validate RUN=<dir>`).
 
 Every non-trivial change starts from a GitHub issue. Plan before you edit,
 and wait for approval when the skill says so.
