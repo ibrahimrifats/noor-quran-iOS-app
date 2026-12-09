@@ -14,9 +14,7 @@ public enum PKCE {
     }
 
     public static func generate() -> Pair {
-        var bytes = [UInt8](repeating: 0, count: 32)
-        _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
-        let verifier = base64URL(Data(bytes))
+        let verifier = base64URL(Data(secureRandomBytes(32)))
         let hash = SHA256.hash(data: Data(verifier.utf8))
         let challenge = base64URL(Data(hash))
         return Pair(verifier: verifier, challenge: challenge)
@@ -32,6 +30,14 @@ public enum PKCE {
             return nil
         }
         return code
+    }
+
+    /// Cryptographically secure bytes. `SystemRandomNumberGenerator` is backed by
+    /// the kernel CSPRNG on Apple platforms and cannot fail, unlike
+    /// `SecRandomCopyBytes`, whose error status was easy to ignore.
+    static func secureRandomBytes(_ count: Int) -> [UInt8] {
+        var generator = SystemRandomNumberGenerator()
+        return (0..<count).map { _ in UInt8.random(in: .min ... .max, using: &generator) }
     }
 
     public static func base64URL(_ data: Data) -> String {

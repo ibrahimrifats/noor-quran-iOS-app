@@ -7,7 +7,9 @@ import Observation
 
 public enum PracticePhase: Equatable, Sendable {
     case idle
-    case preparing(progress: Double)
+    /// The model is getting ready. `progress` is the real download fraction
+    /// (0…1), or nil while nothing is downloading (opening a model on disk).
+    case preparing(progress: Double?)
     case listening
     case ended
     case permissionDenied
@@ -48,11 +50,11 @@ public final class PracticeController {
         }
 
         if !engine.isReady {
-            phase = .preparing(progress: 0)
+            phase = .preparing(progress: nil)
             do {
                 try await engine.prepare { [weak self] progress in
                     Task { @MainActor in
-                        self?.phase = .preparing(progress: progress)
+                        self?.showDownload(progress)
                     }
                 }
             } catch {
@@ -65,10 +67,11 @@ public final class PracticeController {
         let refs = ayahNumbers.compactMap { AyahRef(surah: surah, ayah: $0) }
         let stream = engine.start(refs)
         listenTask?.cancel()
+        // `self` stays weak across the loop so a controller whose screen is
+        // gone is never kept alive by a take that is still streaming.
         listenTask = Task { [weak self] in
-            guard let self else { return }
             for await event in stream {
-                if Task.isCancelled { break }
+                guard let self, !Task.isCancelled else { return }
                 switch event {
                 case .listening:
                     self.phase = .listening
@@ -84,6 +87,15 @@ public final class PracticeController {
                 }
             }
         }
+    }
+
+    /// Moves the download bar forward only: hops to the main actor may land
+    /// out of order, and a bar that jumps back reads as a broken download.
+    func showDownload(_ progress: Double) {
+        guard case let .preparing(current) = phase else { return }
+        let clamped = min(max(progress, 0), 1)
+        if let current, clamped <= current { return }
+        phase = .preparing(progress: clamped)
     }
 
     public func stop() {

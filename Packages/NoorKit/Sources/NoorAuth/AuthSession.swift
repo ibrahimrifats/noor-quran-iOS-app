@@ -1,9 +1,10 @@
 import NoorModel
 
-/// Optional Google sign-in through Supabase Auth (PKCE). Reading never requires sign-in.
+/// Optional sign-in (Apple or Google) through Supabase Auth. Reading never requires sign-in.
 public protocol AuthSession: Sendable {
     var user: AppUser? { get async }
     func signInWithGoogle() async throws
+    func signInWithApple() async throws
     func signOut() async throws
 }
 
@@ -26,6 +27,10 @@ public actor MockAuthSession: AuthSession {
 
     public func signInWithGoogle() async throws {
         currentUser = AppUser(id: "preview-user", email: "reader@example.com", displayName: "Noor Reader")
+    }
+
+    public func signInWithApple() async throws {
+        currentUser = AppUser(id: "preview-apple-user", email: nil, displayName: "Noor Reader")
     }
 
     public func signOut() async throws {

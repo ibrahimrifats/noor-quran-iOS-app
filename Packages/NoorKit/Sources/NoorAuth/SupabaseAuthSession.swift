@@ -19,7 +19,8 @@ public struct StoredAuthSession: Codable, Sendable, Equatable {
     }
 }
 
-/// Google sign-in via Supabase Auth using `ASWebAuthenticationSession` + PKCE.
+/// Google sign-in via Supabase Auth using `ASWebAuthenticationSession` + PKCE,
+/// and Sign in with Apple via the native sheet + Supabase's id_token grant.
 /// Uses the publishable key only; tokens are stored in Keychain (`ThisDeviceOnly`).
 public actor SupabaseAuthSession: AuthSession {
     private static let sessionAccount = "supabase.session.v1"
@@ -88,6 +89,23 @@ public actor SupabaseAuthSession: AuthSession {
         try await persist(session)
     }
 
+    /// Native Sign in with Apple, then Supabase's id_token grant. The nonce is
+    /// fresh per attempt: Apple signs its hash, Supabase verifies the raw value.
+    public func signInWithApple() async throws {
+        guard isConfigured else { throw AuthError.notConfigured }
+        let nonce = AppleNonce.generate()
+        let coordinator = await AppleSignInCoordinator()
+        guard let credential = try await coordinator.signIn(hashedNonce: nonce.hashed) else {
+            return // Cancelled by the reader: return quietly, like Google.
+        }
+        let session = try await postToken(
+            grant: "id_token",
+            body: ["provider": "apple", "id_token": credential.identityToken, "nonce": nonce.raw],
+            fallbackName: credential.fullName
+        )
+        try await persist(session)
+    }
+
     public func signOut() async throws {
         await loadIfNeeded()
         let token = cachedSession?.accessToken
@@ -123,22 +141,31 @@ public actor SupabaseAuthSession: AuthSession {
     }
 
     private func exchangeCode(_ code: String, verifier: String) async throws -> StoredAuthSession {
-        guard let url = URL(string: "\(supabaseURL)/auth/v1/token?grant_type=pkce") else {
+        try await postToken(grant: "pkce", body: [
+            "auth_code": code,
+            "code_verifier": verifier,
+        ])
+    }
+
+    /// One token endpoint for both providers. Logs only the status, never the body.
+    private func postToken(
+        grant: String,
+        body: [String: String],
+        fallbackName: String? = nil
+    ) async throws -> StoredAuthSession {
+        guard let url = URL(string: "\(supabaseURL)/auth/v1/token?grant_type=\(grant)") else {
             throw AuthError.notConfigured
         }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(publishableKey, forHTTPHeaderField: "apikey")
-        request.httpBody = try JSONEncoder().encode([
-            "auth_code": code,
-            "code_verifier": verifier,
-        ])
+        request.httpBody = try JSONEncoder().encode(body)
 
         let (data, response) = try await urlSession.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode
         guard let status, (200...299).contains(status) else {
-            NoorLog.debug("Auth", "PKCE token exchange failed with status \(status.map(String.init) ?? "unknown")")
+            NoorLog.debug("Auth", "\(grant) token exchange failed with status \(status.map(String.init) ?? "unknown")")
             throw AuthError.tokenExchangeFailed(status)
         }
 
@@ -146,7 +173,7 @@ public actor SupabaseAuthSession: AuthSession {
         let user = AppUser(
             id: dto.user.id,
             email: dto.user.email,
-            displayName: dto.user.userMetadata?.fullName ?? dto.user.userMetadata?.name,
+            displayName: dto.user.userMetadata?.fullName ?? dto.user.userMetadata?.name ?? fallbackName,
             avatarURL: dto.user.userMetadata?.avatarURL
         )
         return StoredAuthSession(

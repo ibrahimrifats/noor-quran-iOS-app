@@ -25,7 +25,6 @@ public final class QuranLabPronunciationEngine: PronunciationEngine {
     private var activeSession: TajweedSession?
     private var streamTask: Task<Void, Never>?
     private var activeAyat: [AyahRef] = []
-    private var prefetchTask: Task<Void, Never>?
 
     public private(set) var lastFeedbackSummary: String?
 
@@ -37,22 +36,12 @@ public final class QuranLabPronunciationEngine: PronunciationEngine {
         loadedModel != nil
     }
 
-    /// Calls `client.prefetch()` at app launch so the ~55 MB model downloads
-    /// ahead of the learner's first recitation session.
-    public func prefetchInBackground() {
-        // After the reader deleted the model in Settings, don't bring 55 MB
-        // back behind their back: wait for Download or a practice session.
-        guard !key.isEmpty, !Self.removedByReader else { return }
-        prefetchTask = Task {
-            do {
-                let c = try ensureClient()
-                try await c.prefetch()
-            } catch {
-                NoorLog.debug("Recitation", "Prefetch skipped: \(error.localizedDescription)")
-            }
-        }
-    }
-
+    /// Downloads the model the first time the reader practises (never at
+    /// launch: a product decision, so nobody gets 55 MB they didn't ask for),
+    /// then opens it. `progress` gets the real download fraction, at most once
+    /// per 1 %, and only while bytes are actually downloading: a model already
+    /// on disk opens without any value below 1, so the UI can tell "opening"
+    /// from "downloading".
     public func prepare(progress: @escaping (Double) -> Void) async throws {
         if loadedModel != nil {
             progress(1)
@@ -60,9 +49,14 @@ public final class QuranLabPronunciationEngine: PronunciationEngine {
         }
         Self.removedByReader = false
         let c = try ensureClient()
-        progress(0.05)
-        try await c.prefetch()
-        progress(0.8)
+        let report = MainActorProgress(progress)
+        let steps = ProgressSteps()
+        try await c.prefetch(onProgress: { done, total in
+            guard total > 0 else { return }
+            let fraction = min(1, Double(done) / Double(total))
+            guard steps.advance(to: fraction) else { return }
+            Task { @MainActor in report.send(fraction) }
+        })
         let model = try await c.model()
         loadedModel = model
         progress(1)
@@ -217,12 +211,17 @@ public final class QuranLabPronunciationEngine: PronunciationEngine {
                     )
                 }
             }
-            let output = try RecitationFeedbackEngine.evaluate(.init(
+            let input = RecitationFeedbackEngine.Input(
                 heads: headMap,
                 calibrationJSON: calibration.data,
                 context: model.defaultContext,
                 units: ref.units
-            ))
+            )
+            // ~10^8 logSumExp steps for a long ayah: off the main actor so the
+            // UI never freezes after a take. Same input, same math.
+            let output = try await Task.detached(priority: .userInitiated) {
+                try RecitationFeedbackEngine.evaluate(input)
+            }.value
             let flags = output.mustFlag["strict"] ?? []
             lastFeedbackSummary = flags.isEmpty ? nil : "\(flags.count)"
         } catch {
@@ -261,17 +260,18 @@ extension QuranLabPronunciationEngine: RecitationModelStorage {
     public func download(progress: @escaping @MainActor (Double) -> Void) async throws {
         Self.removedByReader = false
         let c = try ensureClient()
+        let steps = ProgressSteps()
         try await c.prefetch(onProgress: { done, total in
             guard total > 0 else { return }
             let fraction = min(1, Double(done) / Double(total))
+            // One main-actor hop per 1 % step, not one per downloaded chunk.
+            guard steps.advance(to: fraction) else { return }
             Task { @MainActor in progress(fraction) }
         })
         progress(1)
     }
 
     public func remove() async throws {
-        prefetchTask?.cancel()
-        prefetchTask = nil
         cancel()
         if let model = loadedModel {
             loadedModel = nil
@@ -280,5 +280,20 @@ extension QuranLabPronunciationEngine: RecitationModelStorage {
         let c = try ensureClient()
         try c.removeModels()
         Self.removedByReader = true
+    }
+}
+
+/// Carries a non-Sendable progress callback across the SDK's background
+/// callback: the box is main-actor isolated, so it is only ever called there.
+@MainActor
+private final class MainActorProgress {
+    private let callback: (Double) -> Void
+
+    init(_ callback: @escaping (Double) -> Void) {
+        self.callback = callback
+    }
+
+    func send(_ fraction: Double) {
+        callback(fraction)
     }
 }

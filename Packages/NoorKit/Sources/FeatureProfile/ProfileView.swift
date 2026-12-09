@@ -30,11 +30,19 @@ public final class ProfileViewModel {
     }
 
     public func signInWithGoogle() async {
+        await signIn { try await $0.signInWithGoogle() }
+    }
+
+    public func signInWithApple() async {
+        await signIn { try await $0.signInWithApple() }
+    }
+
+    private func signIn(_ action: (any AuthSession) async throws -> Void) async {
         authError = nil
         isSigningIn = true
         defer { isSigningIn = false }
         do {
-            try await auth.signInWithGoogle()
+            try await action(auth)
             user = await auth.user
         } catch AuthError.notConfigured {
             authError = L10n.text(.authNotConfigured)
@@ -189,6 +197,13 @@ public struct ProfileView: View {
                         .foregroundStyle(.red)
                 }
                 Button {
+                    Task { await model.signInWithApple() }
+                } label: {
+                    Label(L10n.text(.onboardingSyncApple), systemImage: "apple.logo")
+                }
+                .buttonStyle(AppleSignInButtonStyle())
+                .disabled(model.isSigningIn)
+                Button {
                     Task { await model.signInWithGoogle() }
                 } label: {
                     HStack {
@@ -267,7 +282,9 @@ public struct ProfileView: View {
 
     private var languageBinding: Binding<String> {
         Binding(
-            get: { model.settings.effectiveLanguageCode },
+            // The language the UI really uses, so the picker never shows a blank
+            // row for a language saved by an older version.
+            get: { L10n.activeLanguageCode() },
             set: { code in Task { await model.setLanguage(code) } }
         )
     }

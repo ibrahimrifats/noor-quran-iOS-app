@@ -25,45 +25,74 @@ public enum L10n {
     private static let missing = "\u{0}missing"
     private static let overrideCode = OSAllocatedUnfairLock<String?>(initialState: nil)
 
-    /// All 56 bundled UI language codes (e.g. "ar", "bn", "en", "ur"…).
+    /// The UI languages the app offers, in picker order. The web exports 56
+    /// tables; the app ships its UI in these seven only (product decision), so
+    /// every screen, the pickers and the fallback below use this list.
+    public static let offeredLanguageCodes = ["en", "ar", "tr", "es", "ja", "id", "zh"]
+
+    /// The offered languages that really have a bundled table.
     public static let supportedLanguageCodes: [String] = {
-        let urls = Bundle.module.urls(forResourcesWithExtension: "lproj", subdirectory: nil) ?? []
-        return urls
-            .map { $0.deletingPathExtension().lastPathComponent }
-            .filter { $0 != "Base" }
-            .sorted()
+        let bundled = Set(
+            (Bundle.module.urls(forResourcesWithExtension: "lproj", subdirectory: nil) ?? [])
+                .map { $0.deletingPathExtension().lastPathComponent }
+        )
+        return offeredLanguageCodes.filter(bundled.contains)
     }()
 
     /// Overrides the active UI language at runtime (nil follows the system locale).
+    /// A code the app doesn't offer (saved by an older version) is ignored.
     public static func setLanguage(_ code: String?) {
-        overrideCode.withLock { $0 = code }
+        let offered = code.flatMap { supportedLanguageCodes.contains($0) ? $0 : nil }
+        overrideCode.withLock { $0 = offered }
     }
 
     public static func activeLanguageCode() -> String {
-        overrideCode.withLock { $0 }
-            ?? Locale.current.language.languageCode?.identifier
-            ?? "en"
+        overrideCode.withLock { $0 } ?? systemLanguageCode()
+    }
+
+    /// The first of the device's preferred languages the app offers, else English.
+    public static func systemLanguageCode(preferred: [String] = Locale.preferredLanguages) -> String {
+        for identifier in preferred {
+            if let code = Locale(identifier: identifier).language.languageCode?.identifier,
+               supportedLanguageCodes.contains(code) {
+                return code
+            }
+        }
+        return "en"
     }
 
     public static func text(_ key: L10nKey, _ arguments: any CVarArg...) -> String {
-        let code = overrideCode.withLock { $0 }
-        let bundle = code.flatMap(bundleFor) ?? Bundle.module
+        let code = activeLanguageCode()
+        let bundle = cachedBundle(code) ?? Bundle.module
         var format = bundle.localizedString(forKey: key.key, value: missing, table: table)
         if format == missing { format = english(key) }
         guard !arguments.isEmpty else { return format }
-        let locale = code.map(Locale.init(identifier:)) ?? Locale.current
+        let locale = Locale(identifier: code)
         // With a locale, Foundation applies the .stringsdict plural rules for that language.
         return String(format: format, locale: locale, arguments: arguments)
     }
 
-    private static func bundleFor(_ code: String) -> Bundle? {
-        guard let path = Bundle.module.path(forResource: code, ofType: "lproj") else { return nil }
-        return Bundle(path: path)
+    /// `.lproj` bundles by language code. `text` runs for every visible row,
+    /// so the path lookup and `Bundle(path:)` happen once per language, not
+    /// once per call. A missing language is cached as nil too.
+    private static let bundles = OSAllocatedUnfairLock<[String: Bundle?]>(uncheckedState: [:])
+
+    private static func cachedBundle(_ code: String) -> Bundle? {
+        if let known = bundles.withLockUnchecked({ $0[code] }) { return known }
+        let found = Bundle.module.path(forResource: code, ofType: "lproj").flatMap(Bundle.init(path:))
+        bundles.withLockUnchecked { $0[code] = .some(found) }
+        return found
+    }
+
+    /// True when `code`'s own table has `key` (not the English fallback). For tests.
+    static func hasOwnText(_ key: L10nKey, in code: String) -> Bool {
+        guard let bundle = cachedBundle(code) else { return false }
+        return bundle.localizedString(forKey: key.key, value: missing, table: table) != missing
     }
 
     /// The English text, for a key the reader's language hasn't translated yet.
     private static func english(_ key: L10nKey) -> String {
-        guard let bundle = bundleFor("en") else { return key.key }
+        guard let bundle = cachedBundle("en") else { return key.key }
         return bundle.localizedString(forKey: key.key, value: key.key, table: table)
     }
 }

@@ -1,9 +1,13 @@
+import FeatureOnboarding
 import Foundation
 import NoorAuth
 import NoorData
+import NoorI18n
+import NoorModel
 import NoorNetwork
 import NoorRecitation
 import NoorRecitationQuranLab
+import NoorReminders
 import NoorStorage
 
 /// Composition root: the only place that decides which adapter backs each
@@ -27,6 +31,11 @@ final class AppContainer {
     let activity: any ActivityStore
     let ramadan: any RamadanPlanStore
     let feedback: any FeedbackSender
+    /// What the reader shared in onboarding (on the device only).
+    let profiles: any ReaderProfileStore
+    /// Local reminders; also the notification delegate, so taps reach `RootView`.
+    let reminderScheduler: UserNotificationReminderScheduler
+    var reminders: any ReminderScheduler { reminderScheduler }
     /// Real Quran Lab TajweedFormer SDK adapter when `QURANLAB_KEY` is configured.
     let pronunciation: any PronunciationEngine
     let quranLabEngine: QuranLabPronunciationEngine?
@@ -86,14 +95,57 @@ final class AppContainer {
             publishableKey: secrets.supabasePublishableKey,
             appVersion: version
         )
+        profiles = UserDefaultsReaderProfileStore()
+        let scheduler = UserNotificationReminderScheduler()
+        // Before launch finishes, so a tap that opened the app is not lost.
+        scheduler.becomeDelegate()
+        reminderScheduler = scheduler
+        // No launch prefetch: the ~55 MB model downloads the first time the
+        // reader practises (product decision), with the water-fill bar.
         if !secrets.quranLabKey.isEmpty {
             let ql = QuranLabPronunciationEngine(key: secrets.quranLabKey)
-            ql.prefetchInBackground()
             quranLabEngine = ql
             pronunciation = ql
         } else {
             quranLabEngine = nil
             pronunciation = MockPronunciationEngine()
         }
+    }
+
+    /// Reschedules every local reminder from the saved plan, in the current
+    /// UI language. Idempotent: run at each launch (keeps the 30-day Verse of
+    /// the Day window rolling), after onboarding and after a language change.
+    func refreshReminders() async {
+        let plan = await profiles.current().reminders
+        let goal = await activity.log().dailyGoalMinutes
+        let surahList = await surahs.list()
+        let texts = ReminderTexts(
+            dailyTitle: L10n.text(.onboardingNotifyReminderTitle),
+            dailyBody: { L10n.text(.onboardingNotifyReminderBody, String($0)) },
+            verseTitle: L10n.text(.onboardingDailyVerse),
+            verseBody: { L10n.text(.onboardingNotifyVerseBody, $0, $1) }
+        )
+        let requests = ReminderPlanner.requests(
+            plan: plan,
+            dailyMinutes: goal,
+            from: Date(),
+            calendar: .current,
+            surahs: surahList,
+            texts: texts
+        )
+        await reminderScheduler.replaceAll(with: requests)
+    }
+
+    func onboardingDependencies() -> OnboardingDependencies {
+        OnboardingDependencies(
+            settings: settings,
+            auth: auth,
+            activity: activity,
+            profiles: profiles,
+            reminders: reminders,
+            translations: translations,
+            scripture: scripture,
+            wordByWord: wordByWord
+        )
     }
 }

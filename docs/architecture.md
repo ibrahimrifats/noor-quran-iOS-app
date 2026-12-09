@@ -42,6 +42,7 @@ dependency map. The compiler lets a target import only what it declares.
 | `NoorStorage` | `FileStore` port, `DiskFileStore` (atomic writes, path guard), cache vs downloads | nothing |
 | `NoorData` | Contract DTOs and mappers, the data **ports**, and their adapters | NoorModel, NoorCommon, NoorNetwork, NoorStorage |
 | `NoorAudio` | `RecitationAudio` port, `SourceFailover`, `AyahAudioURLs` | NoorModel, NoorCommon |
+| `NoorReminders` | `UserNotificationReminderScheduler`: local reminders behind NoorData's `ReminderScheduler` port (the rule for each day's verse, `VerseOfTheDay`, lives in NoorData) | NoorModel, NoorData |
 | `NoorRecitation` | `PronunciationEngine` port + mock (the Quran Lab SDK adapter comes in a task) | NoorModel |
 | `NoorI18n` | UI text **generated** from the web's `en.json` (56 languages), `L10n`, `LocaleDefaults` | NoorModel |
 | `NoorDesign` | `NoorTheme`, fonts and shared SwiftUI components | nothing |
@@ -86,13 +87,19 @@ dependency map. The compiler lets a target import only what it declares.
 
 - **Same source as the web** (ADR 0002, web ADR 0008). The contract is
   `learn-quran-with-ai/docs/api/mobile-contract.md`.
-- **Offline first.** `CachedQuranDataFiles.get(_:)` tries, in order:
+- **Offline first, stale-while-revalidate.** `CachedQuranDataFiles.get(_:)`
+  never waits on the network while the device has a copy. It tries, in order:
   1. the reader's downloads
-  2. a fresh cache entry (under 1 day old)
-  3. each data host from `app-config.json`, sending an ETag
-  4. a stale cached copy
+  2. the cache, however old. An entry over 1 day old is returned at once and
+     refreshed in the background (ETag; a 304 only restarts its date), so the
+     next read sees the update
+  3. the bundled copy. A mutable bundled file (`manifest.json`,
+     `words/manifest.json`) also starts a background refresh
+  4. only with no copy at all: each data host from `app-config.json`
 
-  It fails only when no copy exists anywhere.
+  It fails only when no copy exists anywhere. At most one background refresh
+  runs per path. A device with no connection is not retried (`.refused`);
+  timeouts, lost connections, 429 and 5xx are, up to 3 times.
 - **Two storage areas** (`StorageAreas`):
   - `cache` (`Caches/noor-data`): can be rebuilt, and iOS may purge it.
   - `downloads` (`Application Support/noor-downloads`): what the reader chose

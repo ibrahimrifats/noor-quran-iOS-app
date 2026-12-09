@@ -30,14 +30,7 @@ struct MicDockView: View {
             case .idle:
                 idleBar
             case let .preparing(progress):
-                HStack(spacing: 12) {
-                    ProgressView(value: progress)
-                        .tint(NoorTheme.accent)
-                    Text(L10n.text(.micPreparing))
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(NoorTheme.muted)
-                }
-                .padding(.horizontal, 8)
+                MicPreparingBar(mode: mode, progress: progress)
             case .listening:
                 listeningBar
             case .ended:

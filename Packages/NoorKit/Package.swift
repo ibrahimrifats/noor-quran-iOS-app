@@ -16,6 +16,7 @@ let package = Package(
             targets: [
                 "NoorCommon", "NoorModel", "NoorNetwork", "NoorStorage", "NoorData",
                 "NoorAuth", "NoorAudio", "NoorRecitation", "NoorRecitationQuranLab", "NoorI18n", "NoorDesign",
+                "NoorReminders",
                 "FeatureHome", "FeatureReader", "FeatureOnboarding",
                 "FeatureLearn", "FeatureDashboard", "FeatureProfile",
                 "FeatureRamadan", "FeatureFeedback",
@@ -41,6 +42,8 @@ let package = Package(
             ]
         ),
         .target(name: "NoorAuth", dependencies: ["NoorModel", "NoorCommon"]),
+        // Adapter: local notifications (UNUserNotificationCenter) behind NoorData's ReminderScheduler.
+        .target(name: "NoorReminders", dependencies: ["NoorModel", "NoorData"]),
         .target(name: "NoorAudio", dependencies: ["NoorModel", "NoorCommon"]),
         .target(name: "NoorRecitation", dependencies: ["NoorModel"]),
         .target(
@@ -78,6 +81,7 @@ let package = Package(
         .testTarget(name: "NoorI18nTests", dependencies: ["NoorI18n"]),
         .testTarget(name: "NoorDesignTests", dependencies: ["NoorDesign", "NoorModel"]),
         .testTarget(name: "FeatureProfileTests", dependencies: ["FeatureProfile", "NoorRecitation"]),
+        .testTarget(name: "FeatureOnboardingTests", dependencies: ["FeatureOnboarding", "NoorAuth", "NoorData", "NoorModel"]),
         .testTarget(name: "FeatureReaderTests", dependencies: ["FeatureReader", "NoorData", "NoorModel", "NoorRecitation"]),
         .testTarget(
             name: "NoorRecitationQuranLabTests",

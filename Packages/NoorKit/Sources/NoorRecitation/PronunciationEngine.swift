@@ -10,7 +10,9 @@ import NoorModel
 /// device (INVARIANTS: privacy).
 @MainActor
 public protocol PronunciationEngine: AnyObject {
-    /// Downloads (resumable) and opens the model. `progress` gets 0...1.
+    /// Downloads (resumable) and opens the model. `progress` gets the download
+    /// fraction 0...1 while bytes download; a model already on disk reports
+    /// only 1, when it is open.
     func prepare(progress: @escaping (Double) -> Void) async throws
     /// True when `prepare` would return at once.
     var isReady: Bool { get }

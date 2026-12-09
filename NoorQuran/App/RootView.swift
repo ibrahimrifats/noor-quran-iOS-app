@@ -32,6 +32,7 @@ struct RootView: View {
     /// Made when Profile opens "Reading text"; surah 1 only supplies the
     /// translation list and word-by-word languages the sheet offers.
     @State private var readingTextModel: ReaderViewModel?
+    @State private var onboarding: OnboardingViewModel?
 
     var body: some View {
         Group {
@@ -39,17 +40,13 @@ struct RootView: View {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if !settings.hasCompletedOnboarding {
-                OnboardingView(
-                    model: OnboardingViewModel(
-                        settings: container.settings,
-                        auth: container.auth,
-                        onComplete: {
-                            Task {
-                                settings = await container.settings.current()
-                            }
-                        }
-                    )
-                )
+                if let onboarding {
+                    OnboardingView(model: onboarding)
+                } else {
+                    // Made once and kept: the language step writes settings at
+                    // once, and a model rebuilt on that change would restart the flow.
+                    Color.clear.onAppear { onboarding = makeOnboarding() }
+                }
             } else {
                 mainTabs
             }
@@ -117,12 +114,43 @@ struct RootView: View {
             }
             settings = current
             isLoaded = true
+            if current.hasCompletedOnboarding {
+                await container.refreshReminders()
+            }
 
             for await updated in container.settings.changes() {
                 if let code = updated.appLanguageCode {
                     L10n.setLanguage(code)
                 }
+                let languageChanged = updated.appLanguageCode != settings.appLanguageCode
                 settings = updated
+                // Scheduled text is frozen at scheduling time: rewrite it in the new language.
+                if languageChanged, updated.hasCompletedOnboarding {
+                    Task { await container.refreshReminders() }
+                }
+            }
+        }
+        // A tapped Verse of the Day opens its surah in the reader. No check of
+        // onboarding here: a tap that launched the app arrives before settings
+        // load, and reminders only exist once onboarding is done.
+        .task {
+            for await ayah in container.reminderScheduler.taps {
+                selectedTab = .home
+                homePath = [ReaderDestination(surahNumber: ayah.surah, mode: .read)]
+            }
+        }
+    }
+
+    private func makeOnboarding() -> OnboardingViewModel {
+        OnboardingViewModel(dependencies: container.onboardingDependencies()) { exit in
+            Task {
+                settings = await container.settings.current()
+                await container.refreshReminders()
+                if exit == .readFatihah {
+                    selectedTab = .home
+                    homePath = [ReaderDestination(surahNumber: 1, mode: .read)]
+                }
+                onboarding = nil
             }
         }
     }
