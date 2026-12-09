@@ -22,13 +22,13 @@ a mock, UI text in 56 languages, contract fixture tests, CI.
 
 | Done | # | Task | Depends on | Who |
 | --- | --- | --- | --- | --- |
-| [ ] | [001](001-scripture-reader-data.md) | Scripture reader data (Arabic + translation) | – | Open |
-| [ ] | [002](002-quran-fonts.md) | Quran fonts and reading typography | – | Open |
-| [ ] | [003](003-reader-screen.md) | Reader screen and navigation from Home | 001, 002 | Open |
-| [ ] | [004](004-settings-store.md) | Reader settings store | – | Open |
-| [ ] | [005](005-translation-picker.md) | Translation picker (77 translations) | 003, 004 | Open |
-| [ ] | [006](006-indopak-script.md) | IndoPak script option | 002, 003, 004 | Open |
-| [ ] | [007](007-word-by-word.md) | Word-by-word: transliteration and meanings | 003, 004 | Open |
+| [x] | [001](001-scripture-reader-data.md) | Scripture reader data (Arabic + translation) | – | Open |
+| [x] | [002](002-quran-fonts.md) | Quran fonts and reading typography | – | Open |
+| [x] | [003](003-reader-screen.md) | Reader screen and navigation from Home | 001, 002 | Open |
+| [x] | [004](004-settings-store.md) | Reader settings store | – | Open |
+| [x] | [005](005-translation-picker.md) | Translation picker (77 translations) | 003, 004 | Open |
+| [x] | [006](006-indopak-script.md) | IndoPak script option | 002, 003, 004 | Open |
+| [x] | [007](007-word-by-word.md) | Word-by-word: transliteration and meanings | 003, 004 | Open |
 | [ ] | [008](008-tafseer.md) | Tafseer sheet | 003 | Open |
 | [ ] | [009](009-surah-info.md) | Surah introduction (Tadabbur sheet) | 003 | Open |
 | [ ] | [010](010-audio-player.md) | Ayah audio player with source failover | 003 | Open |
@@ -40,7 +40,7 @@ a mock, UI text in 56 languages, contract fixture tests, CI.
 | [ ] | [016](016-search.md) | Search: surahs, juz and ayah references | 003 | Open |
 | [ ] | [017](017-settings-screen.md) | Settings screen | 004, 005, 006 | Open |
 | [ ] | [018](018-language-and-rtl.md) | App language picker and right-to-left layout | 017 | Open |
-| [ ] | [019](019-sign-in.md) | Google sign-in (Supabase, PKCE) | 017 | Architect review |
+| [x] | [019](019-sign-in.md) | Google sign-in (Supabase, PKCE) | 017 | Architect review |
 | [ ] | [020](020-profile.md) | Profile tab | 019, 015 | Open |
 | [ ] | [021](021-ramadan-planner.md) | Ramadan planner (on device) | 003 | Open |
 | [ ] | [022](022-ramadan-sync.md) | Ramadan plan sync across devices | 019, 021 | Architect review |

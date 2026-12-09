@@ -1,6 +1,6 @@
 // swift-tools-version: 6.0
 // The app's code, as modules (targets). The arrows here are the architecture:
-// features see ports (NoorData, NoorAudio, NoorRecitation), never NoorNetwork
+// features see ports (NoorData, NoorAudio, NoorRecitation…), never NoorNetwork
 // or NoorStorage, and nothing in core imports a feature. The compiler
 // enforces it: a target can only import what it lists. docs/architecture.md.
 import PackageDescription
@@ -15,8 +15,8 @@ let package = Package(
             name: "NoorKit",
             targets: [
                 "NoorCommon", "NoorModel", "NoorNetwork", "NoorStorage", "NoorData",
-                "NoorAudio", "NoorRecitation", "NoorI18n", "NoorDesign",
-                "FeatureHome",
+                "NoorAuth", "NoorAudio", "NoorRecitation", "NoorI18n", "NoorDesign",
+                "FeatureHome", "FeatureReader", "FeatureOnboarding",
             ]
         ),
     ],
@@ -29,15 +29,22 @@ let package = Package(
         .target(
             name: "NoorData",
             dependencies: ["NoorModel", "NoorCommon", "NoorNetwork", "NoorStorage"],
-            resources: [.copy("Resources/surahs.json"), .copy("Resources/app-config.json")]
+            resources: [
+                .copy("Resources/surahs.json"),
+                .copy("Resources/app-config.json"),
+                .copy("Resources/DefaultQuran"),
+            ]
         ),
+        .target(name: "NoorAuth", dependencies: ["NoorModel", "NoorCommon"]),
         .target(name: "NoorAudio", dependencies: ["NoorModel", "NoorCommon"]),
         .target(name: "NoorRecitation", dependencies: ["NoorModel"]),
         .target(name: "NoorI18n", dependencies: ["NoorModel"], resources: [.process("Resources")]),
-        .target(name: "NoorDesign"),
+        .target(name: "NoorDesign", dependencies: ["NoorModel"], resources: [.copy("Resources/Fonts")]),
 
         // Features: screens. Each depends on ports, design and text only.
         .target(name: "FeatureHome", dependencies: ["NoorModel", "NoorData", "NoorDesign", "NoorI18n"]),
+        .target(name: "FeatureReader", dependencies: ["NoorModel", "NoorData", "NoorDesign", "NoorI18n"]),
+        .target(name: "FeatureOnboarding", dependencies: ["NoorModel", "NoorData", "NoorAuth", "NoorDesign", "NoorI18n"]),
 
         // Tests
         .testTarget(name: "NoorNetworkTests", dependencies: ["NoorNetwork"]),
@@ -47,7 +54,10 @@ let package = Package(
             dependencies: ["NoorData", "NoorNetwork", "NoorStorage"],
             resources: [.copy("Fixtures")]
         ),
+        .testTarget(name: "NoorAuthTests", dependencies: ["NoorAuth", "NoorModel"]),
         .testTarget(name: "NoorAudioTests", dependencies: ["NoorAudio"]),
         .testTarget(name: "NoorI18nTests", dependencies: ["NoorI18n"]),
+        .testTarget(name: "NoorDesignTests", dependencies: ["NoorDesign", "NoorModel"]),
+        .testTarget(name: "FeatureReaderTests", dependencies: ["FeatureReader", "NoorData", "NoorModel"]),
     ]
 )

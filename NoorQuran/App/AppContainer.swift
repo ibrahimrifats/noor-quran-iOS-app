@@ -1,4 +1,5 @@
 import Foundation
+import NoorAuth
 import NoorData
 import NoorNetwork
 import NoorRecitation
@@ -16,6 +17,9 @@ final class AppContainer {
     let surahs: any SurahCatalog
     let scripture: any ScriptureReader
     let translations: any TranslationCatalog
+    let wordByWord: any WordByWordReader
+    let settings: any SettingsStore
+    let auth: any AuthSession
     /// The mock until the Quran Lab SDK task lands (docs/tasks/026).
     let pronunciation: any PronunciationEngine
 
@@ -46,10 +50,22 @@ final class AppContainer {
             http: http,
             cache: storage.cache
         )
-        quranFiles = CachedQuranDataFiles(config: appConfig, http: http, cache: storage.cache, downloads: storage.downloads)
+        quranFiles = CachedQuranDataFiles(
+            config: appConfig,
+            http: http,
+            cache: storage.cache,
+            downloads: storage.downloads,
+            bundled: BundledQuranFiles.read
+        )
         surahs = BundledSurahCatalog()
         scripture = StaticScriptureReader(files: quranFiles)
         translations = StaticTranslationCatalog(files: quranFiles)
+        wordByWord = StaticWordByWordReader(files: quranFiles)
+        settings = UserDefaultsSettingsStore()
+        auth = SupabaseAuthSession(
+            supabaseURL: secrets.supabaseURL,
+            publishableKey: secrets.supabasePublishableKey
+        )
         pronunciation = MockPronunciationEngine()
     }
 }
