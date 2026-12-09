@@ -30,6 +30,8 @@ final class AppContainer {
     /// Real Quran Lab TajweedFormer SDK adapter when `QURANLAB_KEY` is configured.
     let pronunciation: any PronunciationEngine
     let quranLabEngine: QuranLabPronunciationEngine?
+    /// The AI model as a download in Settings; nil without a Quran Lab key.
+    var recitationModel: (any RecitationModelStorage)? { quranLabEngine }
 
     init(secrets: BuildSecrets = .fromInfoPlist()) {
         let webOrigin = secrets.webOrigin.hasSuffix("/") ? String(secrets.webOrigin.dropLast()) : secrets.webOrigin

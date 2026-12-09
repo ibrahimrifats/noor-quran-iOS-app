@@ -24,6 +24,8 @@ public struct ReaderSettings: Hashable, Sendable, Codable {
     public var appLanguageCode: String?
     /// User's chosen country ISO region code (stored locally only).
     public var countryCode: String?
+    /// Light or dark; nil follows the system setting.
+    public var appearance: AppAppearance?
     public var hasCompletedOnboarding: Bool
 
     public static let `default` = ReaderSettings()
@@ -40,6 +42,7 @@ public struct ReaderSettings: Hashable, Sendable, Codable {
         translationFontSize: Int? = nil,
         appLanguageCode: String? = nil,
         countryCode: String? = nil,
+        appearance: AppAppearance? = nil,
         hasCompletedOnboarding: Bool = false
     ) {
         self.showArabic = showArabic
@@ -53,6 +56,7 @@ public struct ReaderSettings: Hashable, Sendable, Codable {
         self.translationFontSize = translationFontSize.map(Self.clampTranslation)
         self.appLanguageCode = appLanguageCode
         self.countryCode = countryCode
+        self.appearance = appearance
         self.hasCompletedOnboarding = hasCompletedOnboarding
     }
 
@@ -98,6 +102,7 @@ public struct ReaderSettings: Hashable, Sendable, Codable {
         self.translationFontSize = (try? container?.decodeIfPresent(Int.self, forKey: .translationFontSize)).map(Self.clampTranslation)
         self.appLanguageCode = try? container?.decodeIfPresent(String.self, forKey: .appLanguageCode)
         self.countryCode = try? container?.decodeIfPresent(String.self, forKey: .countryCode)
+        self.appearance = try? container?.decodeIfPresent(AppAppearance.self, forKey: .appearance)
         self.hasCompletedOnboarding = (try? container?.decodeIfPresent(Bool.self, forKey: .hasCompletedOnboarding)) ?? false
     }
 }

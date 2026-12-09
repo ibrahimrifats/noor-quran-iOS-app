@@ -61,7 +61,7 @@ let package = Package(
         .target(name: "FeatureOnboarding", dependencies: ["NoorModel", "NoorData", "NoorAuth", "NoorDesign", "NoorI18n"]),
         .target(name: "FeatureLearn", dependencies: ["NoorModel", "NoorData", "NoorDesign", "NoorI18n"]),
         .target(name: "FeatureDashboard", dependencies: ["NoorModel", "NoorData", "NoorDesign", "NoorI18n"]),
-        .target(name: "FeatureProfile", dependencies: ["NoorModel", "NoorData", "NoorAuth", "NoorDesign", "NoorI18n"]),
+        .target(name: "FeatureProfile", dependencies: ["NoorModel", "NoorData", "NoorAuth", "NoorRecitation", "NoorDesign", "NoorI18n"]),
         .target(name: "FeatureRamadan", dependencies: ["NoorModel", "NoorData", "NoorDesign", "NoorI18n"]),
         .target(name: "FeatureFeedback", dependencies: ["NoorModel", "NoorData", "NoorDesign", "NoorI18n"]),
 
@@ -77,6 +77,7 @@ let package = Package(
         .testTarget(name: "NoorAudioTests", dependencies: ["NoorAudio"]),
         .testTarget(name: "NoorI18nTests", dependencies: ["NoorI18n"]),
         .testTarget(name: "NoorDesignTests", dependencies: ["NoorDesign", "NoorModel"]),
+        .testTarget(name: "FeatureProfileTests", dependencies: ["FeatureProfile", "NoorRecitation"]),
         .testTarget(name: "FeatureReaderTests", dependencies: ["FeatureReader", "NoorData", "NoorModel", "NoorRecitation"]),
         .testTarget(
             name: "NoorRecitationQuranLabTests",

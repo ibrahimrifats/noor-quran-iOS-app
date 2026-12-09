@@ -4,6 +4,7 @@ import NoorData
 import NoorDesign
 import NoorI18n
 import NoorModel
+import NoorRecitation
 import Observation
 import SwiftUI
 
@@ -53,21 +54,36 @@ public final class ProfileViewModel {
         settings = await settingsStore.current()
     }
 
-    public func setScript(_ script: ArabicScript) async {
-        await settingsStore.update { $0.arabicScript = script }
+    public func setAppearance(_ appearance: AppAppearance) async {
+        await settingsStore.update { $0.appearance = appearance }
         settings = await settingsStore.current()
     }
 }
 
-/// Apple-HIG Profile & Settings tab: Google Account, Language/Country,
-/// Reading Script, Feedback Card, and Privacy/About.
+/// Apple-HIG Profile & Settings tab: Google Account; General (language,
+/// country, appearance, reading text; the Arabic script is in Reading text); Offline & storage (the AI
+/// recitation model); Feedback; and Privacy/About. Mirrors the web's
+/// settings list (apps/web/src/components/settings/settings-list.tsx).
 public struct ProfileView: View {
     @State private var model: ProfileViewModel
+    @State private var modelRow: RecitationModelRowModel?
+    @Environment(\.colorScheme) private var colorScheme
     private let onOpenFeedback: () -> Void
+    private let onOpenReadingText: (() -> Void)?
 
-    public init(model: ProfileViewModel, onOpenFeedback: @escaping () -> Void) {
+    /// - Parameters:
+    ///   - modelStorage: nil hides the AI model row (no recitation SDK in this build).
+    ///   - onOpenReadingText: nil hides the Reading text row.
+    public init(
+        model: ProfileViewModel,
+        modelStorage: (any RecitationModelStorage)? = nil,
+        onOpenFeedback: @escaping () -> Void,
+        onOpenReadingText: (() -> Void)? = nil
+    ) {
         _model = State(initialValue: model)
+        _modelRow = State(initialValue: modelStorage.map { RecitationModelRowModel(storage: $0) })
         self.onOpenFeedback = onOpenFeedback
+        self.onOpenReadingText = onOpenReadingText
     }
 
     public var body: some View {
@@ -91,9 +107,16 @@ public struct ProfileView: View {
                         .foregroundStyle(.secondary)
                 }
 
-                Picker(L10n.text(.settingsArabicScript), selection: scriptBinding) {
-                    Text(L10n.text(.settingsScriptNamesUthmani)).tag(ArabicScript.uthmani)
-                    Text(L10n.text(.settingsScriptNamesIndopak)).tag(ArabicScript.indopak)
+                appearanceRow
+
+                if let onOpenReadingText {
+                    readingTextRow(action: onOpenReadingText)
+                }
+            }
+
+            if let modelRow {
+                Section(L10n.text(.downloadsTitle)) {
+                    RecitationModelRow(model: modelRow)
                 }
             }
 
@@ -188,6 +211,52 @@ public struct ProfileView: View {
         }
     }
 
+    private var appearanceRow: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "moon.fill")
+                .foregroundStyle(NoorTheme.accent)
+                .frame(width: 28)
+            Text(L10n.text(.settingsPageAppearance))
+            Spacer(minLength: 8)
+            Picker(L10n.text(.settingsPageAppearance), selection: appearanceBinding) {
+                Text(L10n.text(.settingsPageLight)).tag(AppAppearance.light)
+                Text(L10n.text(.settingsPageDark)).tag(AppAppearance.dark)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+        }
+    }
+
+    private func readingTextRow(action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: "textformat.size")
+                    .foregroundStyle(NoorTheme.accent)
+                    .frame(width: 28)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L10n.text(.settingsPageReadingText))
+                        .foregroundStyle(.primary)
+                    Text(L10n.text(.settingsPageReadingTextBody))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.forward")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+            }
+        }
+    }
+
+    /// Shows the saved choice, or what the system is showing when there is none.
+    private var appearanceBinding: Binding<AppAppearance> {
+        Binding(
+            get: { model.settings.appearance ?? (colorScheme == .dark ? .dark : .light) },
+            set: { appearance in Task { await model.setAppearance(appearance) } }
+        )
+    }
+
     private var countryDisplayName: String {
         guard let code = model.settings.countryCode,
               let name = Locale.current.localizedString(forRegionCode: code) else {
@@ -200,13 +269,6 @@ public struct ProfileView: View {
         Binding(
             get: { model.settings.effectiveLanguageCode },
             set: { code in Task { await model.setLanguage(code) } }
-        )
-    }
-
-    private var scriptBinding: Binding<ArabicScript> {
-        Binding(
-            get: { model.settings.arabicScript ?? LocaleDefaults.arabicScript(for: model.settings.effectiveLanguageCode) },
-            set: { script in Task { await model.setScript(script) } }
         )
     }
 }

@@ -29,6 +29,9 @@ struct RootView: View {
     @State private var showRamadan = false
     @State private var flowSurah: Int?
     @State private var feedbackPagePath: String?
+    /// Made when Profile opens "Reading text"; surah 1 only supplies the
+    /// translation list and word-by-word languages the sheet offers.
+    @State private var readingTextModel: ReaderViewModel?
 
     var body: some View {
         Group {
@@ -52,6 +55,7 @@ struct RootView: View {
             }
         }
         .tint(NoorTheme.accent)
+        .preferredColorScheme(settings.appearance.map { $0 == .dark ? .dark : .light })
         .environment(
             \.layoutDirection,
             LocaleDefaults.isRightToLeft(settings.effectiveLanguageCode) ? .rightToLeft : .leftToRight
@@ -87,6 +91,16 @@ struct RootView: View {
                     homePath = [destination]
                 }
             )
+        }
+        .sheet(isPresented: Binding(
+            get: { readingTextModel != nil },
+            set: { if !$0 { readingTextModel = nil } }
+        )) {
+            if let readingTextModel {
+                ReaderSettingsSheet(model: readingTextModel)
+                    .presentationDetents([.medium, .large])
+                    .task { await readingTextModel.load() }
+            }
         }
         .sheet(isPresented: Binding(
             get: { feedbackPagePath != nil },
@@ -174,7 +188,19 @@ struct RootView: View {
             NavigationStack {
                 ProfileView(
                     model: ProfileViewModel(auth: container.auth, settings: container.settings),
-                    onOpenFeedback: { feedbackPagePath = "profile" }
+                    modelStorage: container.recitationModel,
+                    onOpenFeedback: { feedbackPagePath = "profile" },
+                    onOpenReadingText: {
+                        readingTextModel = ReaderViewModel(
+                            surah: 1,
+                            catalog: container.surahs,
+                            reader: container.scripture,
+                            translations: container.translations,
+                            languageCode: settings.effectiveLanguageCode,
+                            settings: container.settings,
+                            wordByWord: container.wordByWord
+                        )
+                    }
                 )
             }
             .tabItem {

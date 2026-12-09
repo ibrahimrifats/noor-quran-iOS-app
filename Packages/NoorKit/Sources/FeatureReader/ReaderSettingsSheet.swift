@@ -4,12 +4,18 @@ import NoorModel
 import SwiftUI
 
 /// Native Apple-HIG sheet for configuring reading display options in real time.
-struct ReaderSettingsSheet: View {
+/// Public so Profile's "Reading text" row opens the same sheet (web: the
+/// settings list opens the reader's SettingsSheet).
+public struct ReaderSettingsSheet: View {
     let model: ReaderViewModel
     @State private var showTranslationPicker = false
     @Environment(\.dismiss) private var dismiss
 
-    var body: some View {
+    public init(model: ReaderViewModel) {
+        self.model = model
+    }
+
+    public var body: some View {
         NavigationStack {
             Form {
                 Section(L10n.text(.settingsContent)) {

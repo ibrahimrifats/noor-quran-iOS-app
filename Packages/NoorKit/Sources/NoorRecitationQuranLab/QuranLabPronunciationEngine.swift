@@ -25,6 +25,7 @@ public final class QuranLabPronunciationEngine: PronunciationEngine {
     private var activeSession: TajweedSession?
     private var streamTask: Task<Void, Never>?
     private var activeAyat: [AyahRef] = []
+    private var prefetchTask: Task<Void, Never>?
 
     public private(set) var lastFeedbackSummary: String?
 
@@ -39,8 +40,10 @@ public final class QuranLabPronunciationEngine: PronunciationEngine {
     /// Calls `client.prefetch()` at app launch so the ~55 MB model downloads
     /// ahead of the learner's first recitation session.
     public func prefetchInBackground() {
-        guard !key.isEmpty else { return }
-        Task {
+        // After the reader deleted the model in Settings, don't bring 55 MB
+        // back behind their back: wait for Download or a practice session.
+        guard !key.isEmpty, !Self.removedByReader else { return }
+        prefetchTask = Task {
             do {
                 let c = try ensureClient()
                 try await c.prefetch()
@@ -55,6 +58,7 @@ public final class QuranLabPronunciationEngine: PronunciationEngine {
             progress(1)
             return
         }
+        Self.removedByReader = false
         let c = try ensureClient()
         progress(0.05)
         try await c.prefetch()
@@ -232,5 +236,49 @@ public final class QuranLabPronunciationEngine: PronunciationEngine {
         case "runtime_unsupported": return .deviceUnsupported
         default: return .modelUnavailable
         }
+    }
+}
+
+// MARK: - RecitationModelStorage (Settings → AI recitation model)
+
+extension QuranLabPronunciationEngine: RecitationModelStorage {
+    private static let removedByReaderKey = "noor.recitationModel.removedByReader"
+
+    /// Set when the reader deletes the model; cleared by Download or practice.
+    fileprivate static var removedByReader: Bool {
+        get { UserDefaults.standard.bool(forKey: removedByReaderKey) }
+        set { UserDefaults.standard.set(newValue, forKey: removedByReaderKey) }
+    }
+
+    public func installedBytes() async -> Int64 {
+        guard !key.isEmpty, let c = try? ensureClient() else { return 0 }
+        // `storage` lists the model folder on disk: read it off the main actor.
+        return await Task.detached(priority: .utility) {
+            c.storage.models.reduce(0) { $0 + $1.bytes }
+        }.value
+    }
+
+    public func download(progress: @escaping @MainActor (Double) -> Void) async throws {
+        Self.removedByReader = false
+        let c = try ensureClient()
+        try await c.prefetch(onProgress: { done, total in
+            guard total > 0 else { return }
+            let fraction = min(1, Double(done) / Double(total))
+            Task { @MainActor in progress(fraction) }
+        })
+        progress(1)
+    }
+
+    public func remove() async throws {
+        prefetchTask?.cancel()
+        prefetchTask = nil
+        cancel()
+        if let model = loadedModel {
+            loadedModel = nil
+            await model.close()
+        }
+        let c = try ensureClient()
+        try c.removeModels()
+        Self.removedByReader = true
     }
 }
