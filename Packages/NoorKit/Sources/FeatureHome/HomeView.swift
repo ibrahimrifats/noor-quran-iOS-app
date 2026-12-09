@@ -5,17 +5,40 @@ import SwiftUI
 
 public struct HomeView: View {
     @State private var model: HomeViewModel
+    @State private var showRamadanPill = true
+    private let onOpenRamadan: (() -> Void)?
+    private let onOpenFlow: ((Int) -> Void)?
+    private let onOpenReader: ((ReaderDestination) -> Void)?
 
-    public init(model: HomeViewModel) {
+    public init(
+        model: HomeViewModel,
+        onOpenRamadan: (() -> Void)? = nil,
+        onOpenFlow: ((Int) -> Void)? = nil,
+        onOpenReader: ((ReaderDestination) -> Void)? = nil
+    ) {
         _model = State(initialValue: model)
+        self.onOpenRamadan = onOpenRamadan
+        self.onOpenFlow = onOpenFlow
+        self.onOpenReader = onOpenReader
     }
 
     public var body: some View {
         List {
             Section {
-                header
+                if showRamadanPill, let onOpenRamadan {
+                    RamadanFloatingPill(
+                        title: L10n.text(.ramadanTitle),
+                        subtitle: L10n.text(.ramadanPrepare),
+                        ctaTitle: L10n.text(.ramadanStart),
+                        progress: 0.14,
+                        onTapCTA: onOpenRamadan,
+                        onDismiss: {
+                            withAnimation(.snappy) { showRamadanPill = false }
+                        }
+                    )
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                }
 
                 Picker(L10n.text(.surahsFilterLabel), selection: $model.filter) {
                     Text(L10n.text(.surahsFiltersAll)).tag(SurahFilter.all)
@@ -24,7 +47,7 @@ public struct HomeView: View {
                 }
                 .pickerStyle(.segmented)
                 .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 8, trailing: 0))
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 6, trailing: 0))
             }
 
             Section {
@@ -36,7 +59,7 @@ public struct HomeView: View {
                     )
                 } else {
                     ForEach(model.filteredSurahs) { surah in
-                        NavigationLink(value: surah.number) {
+                        NavigationLink(value: ReaderDestination(surahNumber: surah.number, mode: .read)) {
                             SurahRow(surah: surah)
                         }
                     }
@@ -45,7 +68,22 @@ public struct HomeView: View {
         }
         .listStyle(.insetGrouped)
         .navigationTitle(L10n.text(.brandName))
-        .searchable(text: $model.searchQuery, prompt: L10n.text(.surahsTitle))
+        .searchable(
+            text: $model.searchQuery,
+            placement: .navigationBarDrawer(displayMode: .always),
+            prompt: L10n.text(.surahsTitle)
+        )
+        .toolbar {
+            if let onOpenFlow {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        onOpenFlow(1)
+                    } label: {
+                        Label(L10n.text(.readerViewsFlow), systemImage: "rectangle.stack.fill")
+                    }
+                }
+            }
+        }
         .task { await model.load() }
     }
 
