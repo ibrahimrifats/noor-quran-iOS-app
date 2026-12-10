@@ -66,6 +66,11 @@ public final class ProfileViewModel {
         await settingsStore.update { $0.appearance = appearance }
         settings = await settingsStore.current()
     }
+
+    public func setShowTajweedChecks(_ enabled: Bool) async {
+        await settingsStore.update { $0.showTajweedChecks = enabled }
+        settings = await settingsStore.current()
+    }
 }
 
 /// Apple-HIG Profile & Settings tab: Google Account; General (language,
@@ -125,6 +130,14 @@ public struct ProfileView: View {
             if let modelRow {
                 Section(L10n.text(.downloadsTitle)) {
                     RecitationModelRow(model: modelRow)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Toggle(L10n.text(.tajweedChecksSettingTitle), isOn: showTajweedChecksBinding)
+                            .tint(NoorTheme.accent)
+                        Text(L10n.text(.tajweedChecksSettingBody))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 2)
                 }
             }
 
@@ -280,6 +293,13 @@ public struct ProfileView: View {
         return name
     }
 
+    private var showTajweedChecksBinding: Binding<Bool> {
+        Binding(
+            get: { model.settings.showTajweedChecks },
+            set: { enabled in Task { await model.setShowTajweedChecks(enabled) } }
+        )
+    }
+
     private var languageBinding: Binding<String> {
         Binding(
             // The language the UI really uses, so the picker never shows a blank
@@ -288,4 +308,21 @@ public struct ProfileView: View {
             set: { code in Task { await model.setLanguage(code) } }
         )
     }
+}
+
+#Preview {
+    NavigationStack {
+        ProfileView(
+            model: ProfileViewModel(auth: MockAuthSession(), settings: InMemorySettingsStore()),
+            modelStorage: PreviewRecitationModelStorage(),
+            onOpenFeedback: {}
+        )
+    }
+}
+
+@MainActor
+private final class PreviewRecitationModelStorage: RecitationModelStorage {
+    func installedBytes() async -> Int64 { 55_000_000 }
+    func download(progress: @escaping @MainActor (Double) -> Void) async throws { progress(1) }
+    func remove() async throws {}
 }

@@ -25,8 +25,8 @@ public final class QuranLabPronunciationEngine: PronunciationEngine {
     private var activeSession: TajweedSession?
     private var streamTask: Task<Void, Never>?
     private var activeAyat: [AyahRef] = []
-
-    public private(set) var lastFeedbackSummary: String?
+    private var activeOptions = RecitationOptions()
+    private var tajweedTable: TajweedTable?
 
     public init(key: String) {
         self.key = key
@@ -62,9 +62,9 @@ public final class QuranLabPronunciationEngine: PronunciationEngine {
         progress(1)
     }
 
-    public func start(_ ayat: [AyahRef]) -> AsyncStream<RecitationEvent> {
+    public func start(_ ayat: [AyahRef], options: RecitationOptions) -> AsyncStream<RecitationEvent> {
         activeAyat = ayat
-        lastFeedbackSummary = nil
+        activeOptions = options
 
         let (stream, continuation) = AsyncStream<RecitationEvent>.makeStream()
         streamTask?.cancel()
@@ -99,7 +99,14 @@ public final class QuranLabPronunciationEngine: PronunciationEngine {
                     }
                 }
 
-                await self.finalizeTake(model: model, session: session)
+                if !Task.isCancelled, self.activeAyat.count == 1, model.calibration != nil {
+                    continuation.yield(.checking)
+                }
+                let table = self.ensureTajweedTable()
+                if let checks = await self.finalizeTake(model: model, session: session, table: table),
+                   !Task.isCancelled {
+                    continuation.yield(.checks(checks, tokens: table.tokens))
+                }
                 continuation.yield(.ended)
                 continuation.finish()
             } catch let err as TajweedError {
@@ -179,9 +186,20 @@ public final class QuranLabPronunciationEngine: PronunciationEngine {
         return created
     }
 
-    private func finalizeTake(model: TajweedModel, session: TajweedSession) async {
+    private func ensureTajweedTable() -> TajweedTable {
+        if let existing = tajweedTable { return existing }
+        let created = TajweedTable()
+        tajweedTable = created
+        return created
+    }
+
+    private func finalizeTake(
+        model: TajweedModel,
+        session: TajweedSession,
+        table: TajweedTable
+    ) async -> [RecitationCheck]? {
         defer { activeSession = nil }
-        guard let heads = try? await session.finish() else { return }
+        guard let heads = try? await session.finish() else { return nil }
 
         // Report recited ayah range whenever the app knows it (skill rule: Recited ayahs).
         if let first = activeAyat.first, let last = activeAyat.last, first.surah == last.surah {
@@ -193,7 +211,7 @@ public final class QuranLabPronunciationEngine: PronunciationEngine {
               let reference = model.reference,
               activeAyat.count == 1,
               let target = activeAyat.first else {
-            return
+            return nil
         }
 
         do {
@@ -201,6 +219,22 @@ public final class QuranLabPronunciationEngine: PronunciationEngine {
                 try await reference.fetch()
             }
             let ref = try reference.units(surah: target.surah, ayah: target.ayah)
+            let calStatus = try CalibrationStatus(
+                calibrationJSON: calibration.data,
+                context: model.defaultContext
+            )
+
+            let ayahTajweed: AyahTajweed
+            if !table.tokensSHA256.isEmpty, table.tokensSHA256 == calStatus.tokensSHA256 {
+                ayahTajweed = await table.ayah(surah: target.surah, ayah: target.ayah)
+            } else {
+                NoorLog.debug(
+                    "Recitation",
+                    "TajweedTable tokens_sha256 mismatch (\(table.tokensSHA256) vs \(calStatus.tokensSHA256 ?? "nil")); skipping madd/shadda/qalqalah table."
+                )
+                ayahTajweed = .empty
+            }
+
             var headMap: [String: RecitationFeedbackEngine.HeadMatrix] = [:]
             for name in Self.feedbackHeads {
                 if let h = heads[name] {
@@ -215,17 +249,37 @@ public final class QuranLabPronunciationEngine: PronunciationEngine {
                 heads: headMap,
                 calibrationJSON: calibration.data,
                 context: model.defaultContext,
-                units: ref.units
+                units: ref.units,
+                lengthening: ayahTajweed.lengthening,
+                geminate: ayahTajweed.geminate,
+                optIn: CheckMapper.optIn(for: activeOptions)
             )
             // ~10^8 logSumExp steps for a long ayah: off the main actor so the
             // UI never freezes after a take. Same input, same math.
             let output = try await Task.detached(priority: .userInitiated) {
                 try RecitationFeedbackEngine.evaluate(input)
             }.value
-            let flags = output.mustFlag["strict"] ?? []
-            lastFeedbackSummary = flags.isEmpty ? nil : "\(flags.count)"
+
+            var ruleIds = Set<String>()
+            ruleIds.formUnion(ayahTajweed.maddCiteRule.values)
+            ruleIds.formUnion(ayahTajweed.maddAaredRule.values)
+            ruleIds.formUnion(ayahTajweed.geminateCiteRule.values)
+            ruleIds.formUnion(ayahTajweed.qalqalahCiteRule.values)
+            var rules: [String: RuleInfo] = [:]
+            for id in ruleIds {
+                if let info = await table.rule(id) {
+                    rules[id] = info
+                }
+            }
+
+            return CheckMapper.map(
+                output: output,
+                status: calStatus,
+                ayah: ayahTajweed
+            ) { rules[$0] }
         } catch {
             NoorLog.debug("Recitation", "Post-take feedback skipped: \(error.localizedDescription)")
+            return nil
         }
     }
 

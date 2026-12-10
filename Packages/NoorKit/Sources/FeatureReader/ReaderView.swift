@@ -11,6 +11,8 @@ public struct ReaderView: View {
     @State private var mode: ReaderMode
     @State private var practice: PracticeController
     @State private var revealedAyat: Set<Int> = []
+    @State private var focusAyah: Int?
+    @State private var showChecksSheet = false
     @State private var showSettings = false
     @State private var tafseerAyah: Int?
     private let tafseerReader: (any TafseerReader)?
@@ -96,8 +98,28 @@ public struct ReaderView: View {
                 .presentationDetents([.medium, .large])
             }
         }
+        .sheet(isPresented: $showChecksSheet) {
+            if case let .ready(_, text, _) = model.state {
+                let checkedWords: [String] = {
+                    guard let checked = practice.checkedAyah,
+                          let ayah = text.ayat.first(where: { $0.number == checked }) else {
+                        return []
+                    }
+                    return model.arabicWords(for: ayah)
+                }()
+                TajweedChecksSheet(
+                    checks: practice.checks,
+                    tokens: practice.checkTokens,
+                    arabicWords: checkedWords,
+                    script: model.effectiveScript
+                )
+                .presentationDetents([.medium, .large])
+            }
+        }
         .task(id: model.surahNumber) {
+            focusAyah = nil
             await model.load()
+            syncFocusAyahIfNeeded()
         }
         // Leaving the reader mid-take must stop the microphone at once, not at
         // the end-of-silence timer.
@@ -110,12 +132,26 @@ public struct ReaderView: View {
             if newMode == .memorize {
                 revealedAyat.removeAll()
             }
+            syncFocusAyahIfNeeded()
+        }
+        .onChange(of: model.settings.showTajweedChecks) { _, _ in
+            practice.reset()
+            syncFocusAyahIfNeeded()
         }
     }
 
     private func surahContent(surah: Surah, text: SurahText, credit: String) -> some View {
         let allNumbers = text.ayat.map(\.number)
         let allRevealed = !allNumbers.isEmpty && revealedAyat.count >= allNumbers.count
+        let checksMode = mode == .ai && model.settings.showTajweedChecks
+        let activeFocus = checksMode ? (focusAyah ?? allNumbers.first) : nil
+        let nextAyahNumber: Int? = {
+            guard let activeFocus, let idx = allNumbers.firstIndex(of: activeFocus),
+                  idx + 1 < allNumbers.count else {
+                return nil
+            }
+            return allNumbers[idx + 1]
+        }()
 
         return List {
             Section {
@@ -147,15 +183,29 @@ public struct ReaderView: View {
             Section {
                 ForEach(text.ayat) { ayah in
                     let isMasked = mode == .memorize && !revealedAyat.contains(ayah.number)
+                    let isCheckedRow = checksMode && practice.checkedAyah == ayah.number && !practice.checks.isEmpty
+                    let needsWords = model.settings.showWordByWord || isCheckedRow
+                    let words = needsWords ? model.arabicWords(for: ayah) : []
+                    let marked: Set<Int> = {
+                        guard isCheckedRow,
+                              !words.isEmpty,
+                              practice.checks.allSatisfy({ $0.wordIndex >= 0 && $0.wordIndex < words.count }) else {
+                            return []
+                        }
+                        return Set(practice.checks.map(\.wordIndex))
+                    }()
+
                     AyahRow(
                         surahNumber: surah.number,
                         ayah: ayah,
                         arabicText: model.arabicDisplayText(for: ayah),
-                        arabicWords: model.settings.showWordByWord ? model.arabicWords(for: ayah) : [],
+                        arabicWords: words,
                         ayahWords: model.wordsByAyah[ayah.number],
                         settings: model.settings,
                         script: model.effectiveScript,
                         isMasked: isMasked,
+                        isFocused: checksMode && ayah.number == activeFocus,
+                        markedWords: marked,
                         onTogglePeek: mode == .memorize ? {
                             if revealedAyat.contains(ayah.number) {
                                 revealedAyat.remove(ayah.number)
@@ -165,6 +215,10 @@ public struct ReaderView: View {
                         } : nil,
                         onOpenTafseer: tafseerReader != nil ? {
                             tafseerAyah = ayah.number
+                        } : nil,
+                        onFocus: checksMode ? {
+                            focusAyah = ayah.number
+                            practice.reset()
                         } : nil
                     )
                 }
@@ -179,21 +233,42 @@ public struct ReaderView: View {
         .navigationTitle(surah.nameTransliterated)
         .safeAreaInset(edge: .bottom) {
             if mode == .ai || mode == .memorize {
+                let dockAyat = checksMode ? (activeFocus.map { [$0] } ?? allNumbers) : allNumbers
                 MicDockView(
                     mode: mode,
                     controller: practice,
                     surahNumber: surah.number,
-                    ayahNumbers: allNumbers,
+                    ayahNumbers: dockAyat,
                     allRevealed: allRevealed,
+                    showUnvalidatedChecks: model.settings.showTajweedChecks,
+                    hasNextAyah: nextAyahNumber != nil,
                     onToggleRevealAll: {
                         if allRevealed {
                             revealedAyat.removeAll()
                         } else {
                             revealedAyat = Set(allNumbers)
                         }
+                    },
+                    onSeeDetails: {
+                        showChecksSheet = true
+                    },
+                    onNextAyah: nextAyahNumber.map { next in
+                        {
+                            focusAyah = next
+                            practice.reset()
+                        }
                     }
                 )
             }
+        }
+    }
+
+    private func syncFocusAyahIfNeeded() {
+        guard mode == .ai, model.settings.showTajweedChecks else { return }
+        if case let .ready(_, text, _) = model.state {
+            let numbers = text.ayat.map(\.number)
+            if let current = focusAyah, numbers.contains(current) { return }
+            focusAyah = numbers.first
         }
     }
 

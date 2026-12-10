@@ -1,6 +1,7 @@
 import NoorDesign
 import NoorI18n
 import NoorModel
+import NoorRecitation
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -13,7 +14,35 @@ struct MicDockView: View {
     let surahNumber: Int
     let ayahNumbers: [Int]
     let allRevealed: Bool
+    let showUnvalidatedChecks: Bool
+    let hasNextAyah: Bool
     let onToggleRevealAll: () -> Void
+    let onSeeDetails: (() -> Void)?
+    let onNextAyah: (() -> Void)?
+
+    init(
+        mode: ReaderMode,
+        controller: PracticeController,
+        surahNumber: Int,
+        ayahNumbers: [Int],
+        allRevealed: Bool,
+        showUnvalidatedChecks: Bool = false,
+        hasNextAyah: Bool = false,
+        onToggleRevealAll: @escaping () -> Void,
+        onSeeDetails: (() -> Void)? = nil,
+        onNextAyah: (() -> Void)? = nil
+    ) {
+        self.mode = mode
+        self.controller = controller
+        self.surahNumber = surahNumber
+        self.ayahNumbers = ayahNumbers
+        self.allRevealed = allRevealed
+        self.showUnvalidatedChecks = showUnvalidatedChecks
+        self.hasNextAyah = hasNextAyah
+        self.onToggleRevealAll = onToggleRevealAll
+        self.onSeeDetails = onSeeDetails
+        self.onNextAyah = onNextAyah
+    }
 
     var body: some View {
         VStack(spacing: 6) {
@@ -33,6 +62,8 @@ struct MicDockView: View {
                 MicPreparingBar(mode: mode, progress: progress)
             case .listening:
                 listeningBar
+            case .checking:
+                checkingBar
             case .ended:
                 endedBar
             case .permissionDenied:
@@ -53,6 +84,10 @@ struct MicDockView: View {
         .padding(.bottom, 8)
     }
 
+    private var checksEnabledInCurrentMode: Bool {
+        mode == .ai && showUnvalidatedChecks
+    }
+
     private var idleBar: some View {
         HStack(spacing: 12) {
             Image(systemName: "waveform")
@@ -65,7 +100,7 @@ struct MicDockView: View {
                 Text(mode == .memorize ? L10n.text(.readerModesMemorize) : L10n.text(.readerModesAi))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(NoorTheme.text)
-                Text(mode == .memorize ? L10n.text(.readerHintsMemorize) : L10n.text(.readerHintsAi))
+                Text(idleHintText)
                     .font(.caption)
                     .foregroundStyle(NoorTheme.muted)
                     .lineLimit(1)
@@ -92,10 +127,17 @@ struct MicDockView: View {
                         .background(NoorTheme.surfaceSecondary, in: Circle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(L10n.text(.micStartOver))
             }
 
             Button {
-                Task { await controller.start(surah: surahNumber, ayahNumbers: ayahNumbers) }
+                Task {
+                    await controller.start(
+                        surah: surahNumber,
+                        ayahNumbers: ayahNumbers,
+                        showUnvalidatedChecks: checksEnabledInCurrentMode
+                    )
+                }
             } label: {
                 Image(systemName: "mic")
                     .font(.system(size: 18, weight: .semibold))
@@ -104,7 +146,17 @@ struct MicDockView: View {
                     .background(NoorTheme.text, in: Circle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(L10n.text(.micStart))
         }
+    }
+
+    private var idleHintText: String {
+        if mode == .memorize {
+            return L10n.text(.readerHintsMemorize)
+        }
+        return checksEnabledInCurrentMode
+            ? L10n.text(.tajweedChecksFocusHint)
+            : L10n.text(.readerHintsAi)
     }
 
     private var listeningBar: some View {
@@ -132,20 +184,78 @@ struct MicDockView: View {
         }
     }
 
-    private var endedBar: some View {
+    private var checkingBar: some View {
         HStack(spacing: 12) {
-            Label(L10n.text(.micFinished), systemImage: "checkmark.circle.fill")
+            ProgressView()
+            Text(L10n.text(.tajweedChecksChecking))
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(NoorTheme.accent)
+                .foregroundStyle(NoorTheme.text)
             Spacer()
             Button {
                 controller.reset()
             } label: {
-                Text(L10n.text(.micStartOver))
-                    .font(.subheadline.weight(.semibold))
+                Text(L10n.text(.micDeniedClose))
+                    .font(.subheadline)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(NoorTheme.accent)
+            .buttonStyle(.bordered)
+            .accessibilityLabel(L10n.text(.micDeniedClose))
+        }
+    }
+
+    private var endedBar: some View {
+        HStack(spacing: 10) {
+            if checksEnabledInCurrentMode {
+                if !controller.checks.isEmpty, let onSeeDetails {
+                    Button(action: onSeeDetails) {
+                        Text(L10n.text(.tajweedChecksSeeDetails, controller.checks.count))
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(NoorTheme.accent)
+                    .accessibilityLabel(L10n.text(.tajweedChecksSeeDetails, controller.checks.count))
+                } else if controller.didReceiveChecks {
+                    Label(L10n.text(.tajweedChecksNothingFlagged), systemImage: "checkmark.circle.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(NoorTheme.accent)
+                        .lineLimit(2)
+                } else {
+                    Label(L10n.text(.micFinished), systemImage: "checkmark.circle.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(NoorTheme.accent)
+                }
+                Spacer(minLength: 4)
+                if hasNextAyah, let onNextAyah {
+                    Button(action: onNextAyah) {
+                        Text(L10n.text(.tajweedChecksNextAyah))
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(NoorTheme.accent)
+                    .accessibilityLabel(L10n.text(.tajweedChecksNextAyah))
+                } else {
+                    Button {
+                        controller.reset()
+                    } label: {
+                        Text(L10n.text(.micStartOver))
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(NoorTheme.accent)
+                }
+            } else {
+                Label(L10n.text(.micFinished), systemImage: "checkmark.circle.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(NoorTheme.accent)
+                Spacer()
+                Button {
+                    controller.reset()
+                } label: {
+                    Text(L10n.text(.micStartOver))
+                        .font(.subheadline.weight(.semibold))
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(NoorTheme.accent)
+            }
         }
     }
 
@@ -188,4 +298,17 @@ struct MicDockView: View {
             .buttonStyle(.bordered)
         }
     }
+}
+
+#Preview("Idle (checks on)") {
+    MicDockView(
+        mode: .ai,
+        controller: PracticeController(engine: MockPronunciationEngine()),
+        surahNumber: 1,
+        ayahNumbers: [1],
+        allRevealed: false,
+        showUnvalidatedChecks: true,
+        hasNextAyah: true,
+        onToggleRevealAll: {}
+    )
 }

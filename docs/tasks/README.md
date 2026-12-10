@@ -50,6 +50,12 @@ a mock, UI text in 56 languages, contract fixture tests, CI.
 | [x] | [026](026-quranlab-sdk.md) | Quran Lab TajweedFormer adapter | 025 | Architect review |
 | [ ] | [027](027-diagnostics.md) | Diagnostics screen (debug builds only) | 010, 012 | Open |
 | [ ] | [028](028-release-setup.md) | Store release setup | 017 | Architect review |
+| [x] | [029](029-tajweed-table.md) | Tajweed table: build script and bundled data | 026 | Open |
+| [x] | [030](030-tajweed-table-loader.md) | TajweedTable loader and calibration status | 029 | Open |
+| [x] | [031](031-recitation-checks-port.md) | Recitation checks in the port | 026 | Open |
+| [x] | [032](032-adapter-sends-checks.md) | Adapter sends checks | 030, 031 | Open |
+| [x] | [033](033-tajweed-checks-setting.md) | Setting and strings for tajweed checks | 031 | Open |
+| [x] | [034](034-reader-checks-ui.md) | Reader: focus ayah, checks sheet, word marks | 031, 033 | Open |
 
 ## Writing a new task
 

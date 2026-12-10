@@ -36,6 +36,12 @@ public struct WordGrid: View {
                         .lineLimit(1)
                         .fixedSize()
 
+                    if item.isMarked {
+                        Capsule()
+                            .fill(NoorTheme.warn)
+                            .frame(height: 2.5)
+                    }
+
                     if showTransliteration, let translit = item.transliteration, !translit.isEmpty {
                         Text(translit)
                             .font(.caption2)
@@ -54,7 +60,10 @@ public struct WordGrid: View {
                 }
                 .padding(.horizontal, 6)
                 .padding(.vertical, 4)
-                .background(NoorTheme.subtleTint.opacity(0.45), in: RoundedRectangle(cornerRadius: 8))
+                .background(
+                    (item.isMarked ? NoorTheme.warn.opacity(0.12) : NoorTheme.subtleTint.opacity(0.45)),
+                    in: RoundedRectangle(cornerRadius: 8)
+                )
             }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)

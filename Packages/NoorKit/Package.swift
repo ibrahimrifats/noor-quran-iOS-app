@@ -53,6 +53,9 @@ let package = Package(
                 "NoorCommon",
                 "NoorRecitation",
                 .product(name: "TajweedFormer", package: "tajweedformer-apple"),
+            ],
+            resources: [
+                .copy("Resources/TajweedTable"),
             ]
         ),
         .target(name: "NoorI18n", dependencies: ["NoorModel"], resources: [.process("Resources")]),
@@ -83,6 +86,7 @@ let package = Package(
         .testTarget(name: "FeatureProfileTests", dependencies: ["FeatureProfile", "NoorRecitation"]),
         .testTarget(name: "FeatureOnboardingTests", dependencies: ["FeatureOnboarding", "NoorAuth", "NoorData", "NoorModel"]),
         .testTarget(name: "FeatureReaderTests", dependencies: ["FeatureReader", "NoorData", "NoorModel", "NoorRecitation"]),
+        .testTarget(name: "NoorRecitationTests", dependencies: ["NoorRecitation", "NoorModel"]),
         .testTarget(
             name: "NoorRecitationQuranLabTests",
             dependencies: ["NoorRecitationQuranLab"],

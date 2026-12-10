@@ -11,6 +11,7 @@ public enum PracticePhase: Equatable, Sendable {
     /// (0…1), or nil while nothing is downloading (opening a model on disk).
     case preparing(progress: Double?)
     case listening
+    case checking
     case ended
     case permissionDenied
     case failed(RecitationFailure)
@@ -24,6 +25,10 @@ public enum PracticePhase: Equatable, Sendable {
 public final class PracticeController {
     public private(set) var phase: PracticePhase = .idle
     public private(set) var heardText: String = ""
+    public private(set) var checks: [RecitationCheck] = []
+    public private(set) var checkTokens: [String] = []
+    public private(set) var checkedAyah: Int?
+    public private(set) var didReceiveChecks = false
 
     private let engine: any PronunciationEngine
     private let activity: (any ActivityStore)?
@@ -42,7 +47,11 @@ public final class PracticeController {
         self.requestMicPermission = requestMicPermission
     }
 
-    public func start(surah: Int, ayahNumbers: [Int]) async {
+    public func start(
+        surah: Int,
+        ayahNumbers: [Int],
+        showUnvalidatedChecks: Bool = false
+    ) async {
         let granted = await requestMicPermission()
         guard granted else {
             phase = .permissionDenied
@@ -64,8 +73,14 @@ public final class PracticeController {
         }
 
         heardText = ""
+        checks = []
+        checkTokens = []
+        didReceiveChecks = false
+        checkedAyah = ayahNumbers.count == 1 ? ayahNumbers.first : nil
+
         let refs = ayahNumbers.compactMap { AyahRef(surah: surah, ayah: $0) }
-        let stream = engine.start(refs)
+        let options = RecitationOptions(showsUnvalidatedChecks: showUnvalidatedChecks)
+        let stream = engine.start(refs, options: options)
         listenTask?.cancel()
         // `self` stays weak across the loop so a controller whose screen is
         // gone is never kept alive by a take that is still streaming.
@@ -77,6 +92,12 @@ public final class PracticeController {
                     self.phase = .listening
                 case let .heard(text, _):
                     self.heardText = text
+                case .checking:
+                    self.phase = .checking
+                case let .checks(list, tokens):
+                    self.checks = list
+                    self.checkTokens = tokens
+                    self.didReceiveChecks = true
                 case .ended:
                     self.phase = .ended
                     if let activity = self.activity {
@@ -107,6 +128,10 @@ public final class PracticeController {
         listenTask = nil
         engine.cancel()
         heardText = ""
+        checks = []
+        checkTokens = []
+        checkedAyah = nil
+        didReceiveChecks = false
         phase = .idle
     }
 }

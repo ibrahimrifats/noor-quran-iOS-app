@@ -15,8 +15,11 @@ public struct AyahRow: View {
     public let settings: ReaderSettings
     public let script: ArabicScript
     public let isMasked: Bool
+    public let isFocused: Bool
+    public let markedWords: Set<Int>
     public let onTogglePeek: (() -> Void)?
     public let onOpenTafseer: (() -> Void)?
+    public let onFocus: (() -> Void)?
 
     public init(
         surahNumber: Int,
@@ -27,8 +30,11 @@ public struct AyahRow: View {
         settings: ReaderSettings,
         script: ArabicScript,
         isMasked: Bool = false,
+        isFocused: Bool = false,
+        markedWords: Set<Int> = [],
         onTogglePeek: (() -> Void)? = nil,
-        onOpenTafseer: (() -> Void)? = nil
+        onOpenTafseer: (() -> Void)? = nil,
+        onFocus: (() -> Void)? = nil
     ) {
         self.surahNumber = surahNumber
         self.ayah = ayah
@@ -38,8 +44,11 @@ public struct AyahRow: View {
         self.settings = settings
         self.script = script
         self.isMasked = isMasked
+        self.isFocused = isFocused
+        self.markedWords = markedWords
         self.onTogglePeek = onTogglePeek
         self.onOpenTafseer = onOpenTafseer
+        self.onFocus = onFocus
     }
 
     public var body: some View {
@@ -66,14 +75,15 @@ public struct AyahRow: View {
             }
 
             if settings.showArabic {
+                let useWordGrid = !arabicWords.isEmpty && ((settings.showWordByWord && ayahWords != nil) || !markedWords.isEmpty)
                 Group {
-                    if settings.showWordByWord, let ayahWords, !arabicWords.isEmpty {
+                    if useWordGrid {
                         WordGrid(
-                            words: buildWordItems(ayahWords: ayahWords),
+                            words: buildWordItems(ayahWords: settings.showWordByWord ? ayahWords : nil),
                             script: script,
                             arabicFontSize: CGFloat(settings.effectiveArabicFontSize),
-                            showTransliteration: settings.showTransliteration,
-                            showGloss: true
+                            showTransliteration: settings.showWordByWord && settings.showTransliteration,
+                            showGloss: settings.showWordByWord
                         )
                     } else {
                         Text(arabicText)
@@ -88,7 +98,11 @@ public struct AyahRow: View {
                 .opacity(isMasked ? 0.35 : 1)
                 .animation(.easeInOut(duration: 0.2), value: isMasked)
                 .onTapGesture {
-                    onTogglePeek?()
+                    if let onTogglePeek {
+                        onTogglePeek()
+                    } else {
+                        onFocus?()
+                    }
                 }
             }
 
@@ -131,13 +145,28 @@ public struct AyahRow: View {
             }
         }
         .padding(.vertical, 12)
+        .padding(.horizontal, isFocused ? 10 : 0)
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .strokeBorder(isFocused ? NoorTheme.accent : Color.clear, lineWidth: 1.5)
+        )
+        .contentShape(Rectangle())
+        .onTapGesture {
+            onFocus?()
+        }
     }
 
-    private func buildWordItems(ayahWords: AyahWords) -> [WordItem] {
+    private func buildWordItems(ayahWords: AyahWords?) -> [WordItem] {
         arabicWords.enumerated().map { index, word in
-            let translit = index < ayahWords.transliterations.count ? ayahWords.transliterations[index] : nil
-            let gloss = index < ayahWords.glosses.count ? ayahWords.glosses[index] : nil
-            return WordItem(index: index, arabic: word, transliteration: translit, gloss: gloss)
+            let translit = ayahWords.flatMap { index < $0.transliterations.count ? $0.transliterations[index] : nil }
+            let gloss = ayahWords.flatMap { index < $0.glosses.count ? $0.glosses[index] : nil }
+            return WordItem(
+                index: index,
+                arabic: word,
+                transliteration: translit,
+                gloss: gloss,
+                isMarked: markedWords.contains(index)
+            )
         }
     }
 }

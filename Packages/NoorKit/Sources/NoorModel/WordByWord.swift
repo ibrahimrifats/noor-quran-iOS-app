@@ -5,14 +5,22 @@ public struct WordItem: Hashable, Sendable, Identifiable {
     public let arabic: String
     public let transliteration: String?
     public let gloss: String?
+    public let isMarked: Bool
 
     public var id: Int { index }
 
-    public init(index: Int, arabic: String, transliteration: String? = nil, gloss: String? = nil) {
+    public init(
+        index: Int,
+        arabic: String,
+        transliteration: String? = nil,
+        gloss: String? = nil,
+        isMarked: Bool = false
+    ) {
         self.index = index
         self.arabic = arabic
         self.transliteration = transliteration
         self.gloss = gloss
+        self.isMarked = isMarked
     }
 }
 
