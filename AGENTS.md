@@ -33,6 +33,8 @@ Read `INVARIANTS.md` before changing anything. Those rules are hard limits.
 
 ## Pick the right workflow
 
+- **Before writing or changing any Swift code** (whatever the workflow below)
+  → read the `ios-swiftui-coding` skill and follow it.
 - **A task file from `docs/tasks/`** → follow it exactly: do the lowest
   open task whose dependencies are done, touch only the files it lists, keep
   the ports and contracts it gives, and finish with `make check`. If the task
