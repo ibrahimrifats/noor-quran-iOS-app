@@ -30,6 +30,9 @@ public final class ReaderViewModel {
     private let settingsStore: any SettingsStore
     private let wordByWord: (any WordByWordReader)?
     private var settingsTask: Task<Void, Never>?
+    /// Usage events; also handed to the screen's `PracticeController`.
+    public let analytics: any AnalyticsTracker
+    @ObservationIgnored private var sessionStart: ContinuousClock.Instant?
 
     public init(
         surah: Int,
@@ -38,7 +41,8 @@ public final class ReaderViewModel {
         translations: any TranslationCatalog,
         languageCode: String,
         settings: any SettingsStore = InMemorySettingsStore(),
-        wordByWord: (any WordByWordReader)? = nil
+        wordByWord: (any WordByWordReader)? = nil,
+        analytics: any AnalyticsTracker = NoAnalyticsTracker()
     ) {
         self.surahNumber = surah
         self.catalog = catalog
@@ -47,6 +51,7 @@ public final class ReaderViewModel {
         self.languageCode = languageCode
         self.settingsStore = settings
         self.wordByWord = wordByWord
+        self.analytics = analytics
     }
 
     public var effectiveScript: ArabicScript {
@@ -66,6 +71,7 @@ public final class ReaderViewModel {
         state = .loading
         guard let surah = await catalog.find(number: surahNumber) else {
             state = .unavailable
+            analytics.log(.contentLoadFailed(kind: .surah))
             return
         }
 
@@ -73,6 +79,7 @@ public final class ReaderViewModel {
             let translationInfo = try await resolveTranslation()
             guard let text = try await reader.read(surah: surahNumber, translationId: translationInfo.id) else {
                 state = .unavailable
+                analytics.log(.contentLoadFailed(kind: .surah))
                 return
             }
             let creditInfo = try await creditFor(translationId: text.translationId, fallback: translationInfo)
@@ -82,12 +89,62 @@ public final class ReaderViewModel {
             await loadOptionalEnhancements(surah: surah, text: text)
         } catch {
             state = .unavailable
+            analytics.log(.contentLoadFailed(kind: .surah))
         }
     }
 
+    /// Saves a change and reports what it changed. Reported here, where the
+    /// reader made the change, so other screens watching settings never log it twice.
     public func updateSettings(_ change: @escaping @Sendable (inout ReaderSettings) -> Void) async {
+        let before = await settingsStore.current()
         await settingsStore.update(change)
+        let after = await settingsStore.current()
+        logChanges(from: before, to: after)
     }
+
+    // MARK: Usage events (screen intents)
+
+    public func readingStarted() {
+        sessionStart = .now
+    }
+
+    /// Ends the visit started by `readingStarted()`; a second call does nothing.
+    public func readingEnded(mode: ReaderMode) {
+        guard let start = sessionStart else { return }
+        sessionStart = nil
+        let seconds = Int((ContinuousClock.now - start).components.seconds)
+        analytics.log(.readSessionEnd(surah: surahNumber, mode: mode, durationSeconds: seconds))
+    }
+
+    public func modeChanged(from old: ReaderMode, to new: ReaderMode) {
+        guard old != new else { return }
+        analytics.log(.readerModeChange(surah: surahNumber, from: old, to: new))
+    }
+
+    public func tafseerOpened() { analytics.log(.tafseerOpen(surah: surahNumber)) }
+    public func checksDetailsOpened() { analytics.log(.checksDetailsOpen(surah: surahNumber)) }
+    public func memorizePeeked() { analytics.log(.memorizePeek(surah: surahNumber)) }
+    public func memorizeRevealedAll() { analytics.log(.memorizeRevealAll(surah: surahNumber)) }
+
+    private func logChanges(from before: ReaderSettings, to after: ReaderSettings) {
+        if let id = after.translationId(for: languageCode), id != before.translationId(for: languageCode) {
+            analytics.log(.translationChange(translationID: id))
+        }
+        if before.arabicScript != after.arabicScript, let script = after.arabicScript {
+            analytics.log(.readerSettingChange(setting: .script, value: script.rawValue))
+        }
+        if before.showWordByWord != after.showWordByWord {
+            analytics.log(.readerSettingChange(setting: .wordByWord, value: Self.onOff(after.showWordByWord)))
+        }
+        if before.showTransliteration != after.showTransliteration {
+            analytics.log(.readerSettingChange(setting: .transliteration, value: Self.onOff(after.showTransliteration)))
+        }
+        if before.showTranslation != after.showTranslation {
+            analytics.log(.readerSettingChange(setting: .showTranslation, value: Self.onOff(after.showTranslation)))
+        }
+    }
+
+    private static func onOff(_ on: Bool) -> String { on ? "on" : "off" }
 
     public func arabicDisplayText(for ayah: AyahText) -> String {
         if effectiveScript == .indopak, let words = indopakByAyah[ayah.number], !words.isEmpty {

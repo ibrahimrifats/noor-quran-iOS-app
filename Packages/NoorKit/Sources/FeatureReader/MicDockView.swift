@@ -135,6 +135,7 @@ struct MicDockView: View {
                     await controller.start(
                         surah: surahNumber,
                         ayahNumbers: ayahNumbers,
+                        mode: mode,
                         showUnvalidatedChecks: checksEnabledInCurrentMode
                     )
                 }

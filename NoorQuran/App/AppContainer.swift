@@ -1,5 +1,7 @@
 import FeatureOnboarding
+import FeatureProfile
 import Foundation
+import NoorAnalyticsFirebase
 import NoorAuth
 import NoorData
 import NoorI18n
@@ -41,6 +43,10 @@ final class AppContainer {
     let quranLabEngine: QuranLabPronunciationEngine?
     /// The AI model as a download in Settings; nil without a Quran Lab key.
     var recitationModel: (any RecitationModelStorage)? { quranLabEngine }
+    /// Anonymous usage events (ADR 0007). Firebase only in release builds with
+    /// keys, or a debug run launched with -FIRDebugEnabled; otherwise a no-op.
+    let analytics: any AnalyticsTracker
+    private let firebaseAnalytics: FirebaseAnalyticsTracker?
 
     init(secrets: BuildSecrets = .fromInfoPlist()) {
         let webOrigin = secrets.webOrigin.hasSuffix("/") ? String(secrets.webOrigin.dropLast()) : secrets.webOrigin
@@ -110,6 +116,46 @@ final class AppContainer {
             quranLabEngine = nil
             pronunciation = MockPronunciationEngine()
         }
+
+        #if DEBUG
+        let wantsAnalytics = ProcessInfo.processInfo.arguments.contains("-FIRDebugEnabled")
+        #else
+        let wantsAnalytics = true
+        #endif
+        if wantsAnalytics, secrets.firebase.isComplete {
+            // Starts enabled so the launch's first events are buffered;
+            // `startAnalytics()` applies the reader's choice before anything is sent.
+            let tracker = FirebaseAnalyticsTracker(keys: secrets.firebase, enabled: true)
+            firebaseAnalytics = tracker
+            analytics = tracker
+        } else {
+            firebaseAnalytics = nil
+            analytics = NoAnalyticsTracker()
+        }
+    }
+
+    /// Configures Firebase after the first frame (no launch cost), with the
+    /// reader's on/off choice applied first, then sets the grouping properties.
+    func startAnalytics() async {
+        guard let firebaseAnalytics else { return }
+        let current = await settings.current()
+        firebaseAnalytics.setEnabled(current.analyticsEnabled)
+        firebaseAnalytics.start()
+        await refreshAnalyticsProperties()
+    }
+
+    /// Grouping properties, never identity: language, script, Arabic level,
+    /// signed in or not, reminders on or not.
+    func refreshAnalyticsProperties() async {
+        let current = await settings.current()
+        let profile = await profiles.current()
+        let signedIn = await auth.user != nil
+        let script = current.arabicScript ?? LocaleDefaults.arabicScript(for: current.effectiveLanguageCode)
+        analytics.setUserProperty(current.effectiveLanguageCode, for: .appLanguage)
+        analytics.setUserProperty(script.rawValue, for: .script)
+        analytics.setUserProperty(profile.arabicLevel?.rawValue, for: .arabicLevel)
+        analytics.setUserProperty(signedIn ? "true" : "false", for: .hasAccount)
+        analytics.setUserProperty(profile.reminders.isAnyOn ? "true" : "false", for: .remindersOn)
     }
 
     /// Reschedules every local reminder from the saved plan, in the current
@@ -123,7 +169,11 @@ final class AppContainer {
             dailyTitle: L10n.text(.onboardingNotifyReminderTitle),
             dailyBody: { L10n.text(.onboardingNotifyReminderBody, String($0)) },
             verseTitle: L10n.text(.onboardingDailyVerse),
-            verseBody: { L10n.text(.onboardingNotifyVerseBody, $0, $1) }
+            verseBody: { L10n.text(.onboardingNotifyVerseBody, $0, $1) },
+            nightMulkTitle: L10n.text(.remindersNightMulkTitle),
+            nightMulkBody: L10n.text(.remindersNightMulkBody),
+            nightQulsTitle: L10n.text(.remindersNightQulsTitle),
+            nightQulsBody: L10n.text(.remindersNightQulsBody)
         )
         let requests = ReminderPlanner.requests(
             plan: plan,
@@ -145,7 +195,20 @@ final class AppContainer {
             reminders: reminders,
             translations: translations,
             scripture: scripture,
-            wordByWord: wordByWord
+            wordByWord: wordByWord,
+            analytics: analytics
+        )
+    }
+
+    func remindersSettings() -> RemindersSettingsModel {
+        RemindersSettingsModel(
+            profiles: profiles,
+            scheduler: reminders,
+            analytics: analytics,
+            reschedule: { [weak self] in
+                await self?.refreshReminders()
+                await self?.refreshAnalyticsProperties()
+            }
         )
     }
 }

@@ -16,7 +16,7 @@ let package = Package(
             targets: [
                 "NoorCommon", "NoorModel", "NoorNetwork", "NoorStorage", "NoorData",
                 "NoorAuth", "NoorAudio", "NoorRecitation", "NoorRecitationQuranLab", "NoorI18n", "NoorDesign",
-                "NoorReminders",
+                "NoorReminders", "NoorAnalyticsFirebase",
                 "FeatureHome", "FeatureReader", "FeatureOnboarding",
                 "FeatureLearn", "FeatureDashboard", "FeatureProfile",
                 "FeatureRamadan", "FeatureFeedback",
@@ -25,6 +25,8 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/Quran-Lab/tajweedformer-apple", from: "4.1.0"),
+        // Pinned exactly (ADR 0006): analytics only, through the FirebaseAnalyticsCore product (no ad ID). ADR 0007.
+        .package(url: "https://github.com/firebase/firebase-ios-sdk", exact: "13.3.0"),
     ],
     targets: [
         // Core
@@ -44,6 +46,16 @@ let package = Package(
         .target(name: "NoorAuth", dependencies: ["NoorModel", "NoorCommon"]),
         // Adapter: local notifications (UNUserNotificationCenter) behind NoorData's ReminderScheduler.
         .target(name: "NoorReminders", dependencies: ["NoorModel", "NoorData"]),
+        // Adapter: Google Analytics for Firebase behind NoorData's AnalyticsTracker (ADR 0007).
+        .target(
+            name: "NoorAnalyticsFirebase",
+            dependencies: [
+                "NoorModel",
+                "NoorData",
+                .product(name: "FirebaseCore", package: "firebase-ios-sdk"),
+                .product(name: "FirebaseAnalyticsCore", package: "firebase-ios-sdk"),
+            ]
+        ),
         .target(name: "NoorAudio", dependencies: ["NoorModel", "NoorCommon"]),
         .target(name: "NoorRecitation", dependencies: ["NoorModel"]),
         .target(
@@ -80,12 +92,14 @@ let package = Package(
             resources: [.copy("Fixtures")]
         ),
         .testTarget(name: "NoorAuthTests", dependencies: ["NoorAuth", "NoorModel"]),
+        .testTarget(name: "NoorModelTests", dependencies: ["NoorModel"]),
         .testTarget(name: "NoorAudioTests", dependencies: ["NoorAudio"]),
         .testTarget(name: "NoorI18nTests", dependencies: ["NoorI18n"]),
         .testTarget(name: "NoorDesignTests", dependencies: ["NoorDesign", "NoorModel"]),
-        .testTarget(name: "FeatureProfileTests", dependencies: ["FeatureProfile", "NoorRecitation"]),
+        .testTarget(name: "FeatureProfileTests", dependencies: ["FeatureProfile", "NoorRecitation", "NoorData", "NoorModel", "NoorAuth"]),
         .testTarget(name: "FeatureOnboardingTests", dependencies: ["FeatureOnboarding", "NoorAuth", "NoorData", "NoorModel"]),
         .testTarget(name: "FeatureReaderTests", dependencies: ["FeatureReader", "NoorData", "NoorModel", "NoorRecitation"]),
+        .testTarget(name: "FeatureRamadanTests", dependencies: ["FeatureRamadan", "NoorData", "NoorModel"]),
         .testTarget(name: "NoorRecitationTests", dependencies: ["NoorRecitation", "NoorModel"]),
         .testTarget(
             name: "NoorRecitationQuranLabTests",

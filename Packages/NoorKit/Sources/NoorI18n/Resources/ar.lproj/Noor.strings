@@ -703,3 +703,54 @@
 "onboarding.done.focus" = "التركيز";
 "onboarding.done.start" = "ابدأ بالفاتحة";
 "onboarding.done.home" = "الذهاب إلى الرئيسية";
+"tajweedChecks.settingTitle" = "إظهار ملاحظات التجويد (تجريبي)";
+"tajweedChecks.settingBody" = "بعد تلاوة آية واحدة، اعرض المواضع التي سمع فيها الذكاء الاصطناعي شيئًا مختلفًا: الحروف والحركات وطول المدود والمد والقلقلة والشدّة. هذه الملاحظات لم تُتحقَّق بعد وقد تخطئ.";
+"tajweedChecks.focusHint" = "اضغط على آية للتدرّب عليها";
+"tajweedChecks.checking" = "جارٍ الفحص…";
+/* args: count */
+"tajweedChecks.seeDetails" = "عرض التفاصيل (%1$lld)";
+"tajweedChecks.nothingFlagged" = "لا توجد ملاحظات في هذه الآية";
+"tajweedChecks.nextAyah" = "الآية التالية";
+"tajweedChecks.sheetTitle" = "ما سمعه الذكاء الاصطناعي";
+/* args: number */
+"tajweedChecks.word" = "الكلمة %1$@";
+"tajweedChecks.notValidated" = "لم يُتحقَّق منه بعد";
+/* args: heard, expected */
+"tajweedChecks.heardInstead" = "سُمع %1$@ في موضع %2$@";
+/* args: expected */
+"tajweedChecks.notHeard" = "لم يُسمع %1$@";
+/* args: count, allowed */
+"tajweedChecks.maddHeld" = "مُدّ نحو %1$lld حركات والمطلوب %2$@";
+/* args: letter */
+"tajweedChecks.qalqalahNotHeard" = "لم تُسمع القلقلة على %1$@";
+/* args: letter */
+"tajweedChecks.shaddaNotHeard" = "لم تُسمع الشدّة على %1$@";
+"tajweedChecks.citationTitle" = "أين تذكر كتب التجويد هذا الحكم";
+"tajweedChecks.categories.letters" = "الحروف";
+"tajweedChecks.categories.harakat" = "الحركات";
+"tajweedChecks.categories.vowelLength" = "الحركات الطويلة والقصيرة";
+"tajweedChecks.categories.tajweed" = "أحكام التجويد";
+"tajweedChecks.sounds.a" = "فتحة";
+"tajweedChecks.sounds.i" = "كسرة";
+"tajweedChecks.sounds.u" = "ضمة";
+"tajweedChecks.sounds.aa" = "ألف مدّ";
+"tajweedChecks.sounds.ii" = "ياء مدّ";
+"tajweedChecks.sounds.uu" = "واو مدّ";
+"tajweedChecks.sounds.nasal" = "غنة إخفاء";
+"tajweedChecks.citationStatus.quoted" = "النص المقتبس موجود في هذه الصفحة";
+"tajweedChecks.citationStatus.bayt" = "البيت المستشهد به موجود في هذه الصفحة";
+"tajweedChecks.citationStatus.onCitedPage" = "تحتوي هذه الصفحة على مصطلحات الحكم";
+"tajweedChecks.citationStatus.located" = "وُجد في هذا الكتاب عبر مصطلحات الحكم";
+"reminders.title" = "التذكيرات";
+"reminders.daily" = "تذكير يومي";
+"reminders.time" = "الوقت";
+"reminders.verseOfDay" = "آية اليوم";
+"reminders.night" = "سور الليل الساعة 9 مساءً";
+"reminders.nightBody" = "تذكيران الساعة 9 مساءً: سورة الملك، وسور الإخلاص والفلق والناس.";
+"reminders.denied" = "الإشعارات متوقفة لتطبيق نور. يمكنك تشغيلها من تطبيق الإعدادات في iOS.";
+"reminders.nightMulkTitle" = "سورة الملك";
+"reminders.nightMulkBody" = "دقائق مع سورة الملك قبل النوم.";
+"reminders.nightQulsTitle" = "الإخلاص والفلق والناس";
+"reminders.nightQulsBody" = "اختم يومك بآخر ثلاث سور من القرآن.";
+"usageData.title" = "مشاركة بيانات استخدام مجهولة";
+"usageData.body" = "تساعدنا على معرفة الميزات المستخدمة عبر Google Analytics. لا نرسل أبدًا اسمك أو بريدك أو تلاوتك أو موقعك.";

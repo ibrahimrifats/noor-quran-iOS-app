@@ -15,6 +15,27 @@
 	<string>$(QURANLAB_KEY)</string>
 	<key>NoorWebOrigin</key>
 	<string>$(NOOR_WEB_ORIGIN)</string>
+	<key>NoorFirebaseGoogleAppID</key>
+	<string>$(FIREBASE_GOOGLE_APP_ID)</string>
+	<key>NoorFirebaseGCMSenderID</key>
+	<string>$(FIREBASE_GCM_SENDER_ID)</string>
+	<key>NoorFirebaseAPIKey</key>
+	<string>$(FIREBASE_API_KEY)</string>
+	<key>NoorFirebaseProjectID</key>
+	<string>$(FIREBASE_PROJECT_ID)</string>
+	<!-- Analytics (ADR 0007): nothing is collected until the app applies the
+	     reader's choice; no ad signals; no swizzling (the app is its own
+	     notification delegate); screens are logged by the app. -->
+	<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key>
+	<false/>
+	<key>GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_PERSONALIZATION_SIGNALS</key>
+	<false/>
+	<key>GOOGLE_ANALYTICS_REGISTRATION_WITH_AD_NETWORK_ENABLED</key>
+	<false/>
+	<key>FirebaseAppDelegateProxyEnabled</key>
+	<false/>
+	<key>FirebaseAutomaticScreenReportingEnabled</key>
+	<false/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Noor uses the microphone for on-device Quran recitation practice. Your audio never leaves your device.</string>
 	<key>CFBundleURLTypes</key>

@@ -29,6 +29,8 @@ public struct ReaderSettings: Hashable, Sendable, Codable {
     public var hasCompletedOnboarding: Bool
     /// Learner opt-in for unvalidated post-take tajweed checks (default off).
     public var showTajweedChecks: Bool
+    /// Anonymous usage events (Profile switch). On unless the reader turns it off (ADR 0007).
+    public var analyticsEnabled: Bool
 
     public static let `default` = ReaderSettings()
 
@@ -46,7 +48,8 @@ public struct ReaderSettings: Hashable, Sendable, Codable {
         countryCode: String? = nil,
         appearance: AppAppearance? = nil,
         hasCompletedOnboarding: Bool = false,
-        showTajweedChecks: Bool = false
+        showTajweedChecks: Bool = false,
+        analyticsEnabled: Bool = true
     ) {
         self.showArabic = showArabic
         self.showTranslation = showTranslation
@@ -62,6 +65,7 @@ public struct ReaderSettings: Hashable, Sendable, Codable {
         self.appearance = appearance
         self.hasCompletedOnboarding = hasCompletedOnboarding
         self.showTajweedChecks = showTajweedChecks
+        self.analyticsEnabled = analyticsEnabled
     }
 
     public static func clampArabic(_ size: Int) -> Int {
@@ -109,5 +113,6 @@ public struct ReaderSettings: Hashable, Sendable, Codable {
         self.appearance = try? container?.decodeIfPresent(AppAppearance.self, forKey: .appearance)
         self.hasCompletedOnboarding = (try? container?.decodeIfPresent(Bool.self, forKey: .hasCompletedOnboarding)) ?? false
         self.showTajweedChecks = (try? container?.decodeIfPresent(Bool.self, forKey: .showTajweedChecks)) ?? false
+        self.analyticsEnabled = (try? container?.decodeIfPresent(Bool.self, forKey: .analyticsEnabled)) ?? true
     }
 }

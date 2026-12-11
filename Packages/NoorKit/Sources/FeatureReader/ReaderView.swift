@@ -30,7 +30,7 @@ public struct ReaderView: View {
     ) {
         _model = State(initialValue: model)
         _mode = State(initialValue: initialMode)
-        _practice = State(initialValue: PracticeController(engine: pronunciation, activity: activity))
+        _practice = State(initialValue: PracticeController(engine: pronunciation, activity: activity, analytics: model.analytics))
         self.tafseerReader = tafseer
         self.onNavigateSurah = onNavigateSurah
         self.onOpenFlow = onOpenFlow
@@ -120,13 +120,22 @@ public struct ReaderView: View {
             focusAyah = nil
             await model.load()
             syncFocusAyahIfNeeded()
+            model.readingStarted()
         }
         // Leaving the reader mid-take must stop the microphone at once, not at
         // the end-of-silence timer.
         .onDisappear {
             practice.reset()
+            model.readingEnded(mode: mode)
         }
-        .onChange(of: mode) { _, newMode in
+        .onChange(of: tafseerAyah) { _, ayah in
+            if ayah != nil { model.tafseerOpened() }
+        }
+        .onChange(of: showChecksSheet) { _, shown in
+            if shown { model.checksDetailsOpened() }
+        }
+        .onChange(of: mode) { oldMode, newMode in
+            model.modeChanged(from: oldMode, to: newMode)
             // Each mode starts its own take; never carry one across modes.
             practice.reset()
             if newMode == .memorize {
@@ -211,6 +220,7 @@ public struct ReaderView: View {
                                 revealedAyat.remove(ayah.number)
                             } else {
                                 revealedAyat.insert(ayah.number)
+                                model.memorizePeeked()
                             }
                         } : nil,
                         onOpenTafseer: tafseerReader != nil ? {
@@ -247,6 +257,7 @@ public struct ReaderView: View {
                             revealedAyat.removeAll()
                         } else {
                             revealedAyat = Set(allNumbers)
+                            model.memorizeRevealedAll()
                         }
                     },
                     onSeeDetails: {

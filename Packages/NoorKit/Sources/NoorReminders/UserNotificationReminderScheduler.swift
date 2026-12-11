@@ -12,18 +12,19 @@ public final class UserNotificationReminderScheduler: NSObject, ReminderSchedule
     // @unchecked: the only stored state is the center (thread-safe by Apple's
     // contract) and the stream continuation (Sendable); neither is mutated after init.
     private let center: UNUserNotificationCenter
-    private let tapContinuation: AsyncStream<AyahRef>.Continuation
+    private let tapContinuation: AsyncStream<ReminderTap>.Continuation
 
-    /// Ayat the reader opened by tapping a Verse of the Day. One consumer: the root view.
-    public let taps: AsyncStream<AyahRef>
+    /// Reminders the reader tapped, with the ayah each opens. One consumer: the root view.
+    public let taps: AsyncStream<ReminderTap>
 
     static let surahKey = "noor.surah"
     static let ayahKey = "noor.ayah"
+    static let kindKey = "noor.kind"
     static let idPrefix = "noor.reminder."
 
     public init(center: UNUserNotificationCenter = .current()) {
         self.center = center
-        let (stream, continuation) = AsyncStream.makeStream(of: AyahRef.self, bufferingPolicy: .bufferingNewest(1))
+        let (stream, continuation) = AsyncStream.makeStream(of: ReminderTap.self, bufferingPolicy: .bufferingNewest(1))
         self.taps = stream
         self.tapContinuation = continuation
         super.init()
@@ -73,7 +74,8 @@ public final class UserNotificationReminderScheduler: NSObject, ReminderSchedule
         if let surah = info[Self.surahKey] as? Int,
            let ayah = info[Self.ayahKey] as? Int,
            let ref = AyahRef(surah: surah, ayah: ayah) {
-            tapContinuation.yield(ref)
+            let kind = (info[Self.kindKey] as? String).flatMap(ReminderKind.init(rawValue:))
+            tapContinuation.yield(ReminderTap(ayah: ref, kind: kind))
         }
     }
 
@@ -84,9 +86,17 @@ public final class UserNotificationReminderScheduler: NSObject, ReminderSchedule
         content.title = request.title
         content.body = request.body
         content.sound = .default
+        var info: [String: Any] = [:]
         if let ayah = request.ayah {
-            content.userInfo = [surahKey: ayah.surah, ayahKey: ayah.ayah]
+            info[surahKey] = ayah.surah
+            info[ayahKey] = ayah.ayah
         }
+        if let kind = request.kind {
+            info[kindKey] = kind.rawValue
+        }
+        content.userInfo = info
+        // Each reminder its own thread, so the two night reminders show as two banners.
+        content.threadIdentifier = request.kind?.rawValue ?? request.id
         var when = request.date ?? DateComponents()
         when.hour = request.hour
         when.minute = request.minute

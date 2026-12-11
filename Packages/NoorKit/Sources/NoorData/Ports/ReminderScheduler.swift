@@ -20,6 +20,8 @@ public struct ReminderRequest: Sendable, Equatable, Identifiable {
     public let date: DateComponents?
     /// The ayah a tap opens, if any.
     public let ayah: AyahRef?
+    /// Which reminder this is; reported with a tap.
+    public let kind: ReminderKind?
 
     public var repeatsDaily: Bool { date == nil }
 
@@ -30,7 +32,8 @@ public struct ReminderRequest: Sendable, Equatable, Identifiable {
         hour: Int,
         minute: Int,
         date: DateComponents? = nil,
-        ayah: AyahRef? = nil
+        ayah: AyahRef? = nil,
+        kind: ReminderKind? = nil
     ) {
         self.id = id
         self.title = title
@@ -39,6 +42,18 @@ public struct ReminderRequest: Sendable, Equatable, Identifiable {
         self.minute = minute
         self.date = date
         self.ayah = ayah
+        self.kind = kind
+    }
+}
+
+/// A reminder the reader tapped: the ayah to open, and which reminder it was.
+public struct ReminderTap: Sendable, Equatable {
+    public let ayah: AyahRef
+    public let kind: ReminderKind?
+
+    public init(ayah: AyahRef, kind: ReminderKind?) {
+        self.ayah = ayah
+        self.kind = kind
     }
 }
 

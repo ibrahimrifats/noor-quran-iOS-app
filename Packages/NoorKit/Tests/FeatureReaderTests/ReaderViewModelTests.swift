@@ -91,3 +91,62 @@ private struct FakeTranslationCatalog: TranslationCatalog {
     func list() async throws -> [TranslationInfo] { [info] }
     func defaultFor(languageCode: String) async throws -> TranslationInfo { info }
 }
+
+@MainActor
+struct ReaderAnalyticsTests {
+    private func makeModel(_ tracker: InMemoryAnalyticsTracker, failing: Bool = false) -> ReaderViewModel {
+        ReaderViewModel(
+            surah: 112,
+            catalog: FakeSurahCatalog(),
+            reader: FakeScriptureReader(shouldFail: failing),
+            translations: FakeTranslationCatalog(),
+            languageCode: "en",
+            analytics: tracker
+        )
+    }
+
+    @Test func aSettingChangeIsReportedOnceWithWhatChanged() async {
+        let tracker = InMemoryAnalyticsTracker()
+        let model = makeModel(tracker)
+        await model.load()
+        await model.updateSettings { s in
+            s.arabicScript = .indopak
+            s.translationByLanguage["en"] = "english_hilali"
+        }
+        #expect(tracker.events.contains(.translationChange(translationID: "english_hilali")))
+        #expect(tracker.events.contains(.readerSettingChange(setting: .script, value: "indopak")))
+        #expect(tracker.events.count == 2)
+
+        await model.updateSettings { $0.arabicScript = .indopak } // no change, nothing new
+        #expect(tracker.events.count == 2)
+    }
+
+    @Test func aFailedLoadIsReported() async {
+        let tracker = InMemoryAnalyticsTracker()
+        await makeModel(tracker, failing: true).load()
+        #expect(tracker.events == [.contentLoadFailed(kind: .surah)])
+    }
+
+    @Test func aReadingVisitEndsOnce() {
+        let tracker = InMemoryAnalyticsTracker()
+        let model = makeModel(tracker)
+        model.readingStarted()
+        model.readingEnded(mode: .read)
+        model.readingEnded(mode: .read)
+        #expect(tracker.names == ["read_session_end"])
+    }
+
+    @Test func modeChangesAndMemoriseIntentsAreReported() {
+        let tracker = InMemoryAnalyticsTracker()
+        let model = makeModel(tracker)
+        model.modeChanged(from: .read, to: .read)
+        model.modeChanged(from: .read, to: .memorize)
+        model.memorizePeeked()
+        model.memorizeRevealedAll()
+        #expect(tracker.events == [
+            .readerModeChange(surah: 112, from: .read, to: .memorize),
+            .memorizePeek(surah: 112),
+            .memorizeRevealAll(surah: 112),
+        ])
+    }
+}

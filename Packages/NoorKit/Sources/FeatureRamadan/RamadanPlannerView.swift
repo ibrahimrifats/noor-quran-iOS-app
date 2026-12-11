@@ -17,9 +17,11 @@ public final class RamadanViewModel {
     public var isEditingPlan: Bool = false
 
     private let store: any RamadanPlanStore
+    private let analytics: any AnalyticsTracker
 
-    public init(store: any RamadanPlanStore) {
+    public init(store: any RamadanPlanStore, analytics: any AnalyticsTracker = NoAnalyticsTracker()) {
         self.store = store
+        self.analytics = analytics
     }
 
     public func load() async {
@@ -33,6 +35,7 @@ public final class RamadanViewModel {
     }
 
     public func savePlan() async {
+        let isNew = plan == nil
         let existingPages = plan?.pagesCompleted ?? 0
         let updated = RamadanPlan(
             khatmTarget: draftKhatmTarget,
@@ -45,11 +48,18 @@ public final class RamadanViewModel {
         try? await store.save(updated)
         plan = updated
         isEditingPlan = false
+        analytics.log(.ramadanPlanSaved(
+            isNew: isNew,
+            khatms: updated.khatmTarget,
+            days: updated.totalDays,
+            hasSessions: updated.sessionsPerDay > 0
+        ))
     }
 
     public func logPages(_ count: Int) async {
         try? await store.record(ReadingEvent(pagesRead: count))
         plan = await store.plan()
+        analytics.log(.ramadanPagesLogged(pages: count))
     }
 }
 

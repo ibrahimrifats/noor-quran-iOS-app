@@ -60,7 +60,11 @@ struct ReminderPlannerTests {
         dailyTitle: "Keep your streak",
         dailyBody: { "\($0) minutes" },
         verseTitle: "Verse of the Day",
-        verseBody: { "\($0) \($1)" }
+        verseBody: { "\($0) \($1)" },
+        nightMulkTitle: "Surah Al-Mulk",
+        nightMulkBody: "Al-Mulk before sleep",
+        nightQulsTitle: "The three Quls",
+        nightQulsBody: "Quls before sleep"
     )
 
     private var cal: Calendar {
@@ -118,9 +122,38 @@ struct ReminderPlannerTests {
 
     @Test func staysUnderTheSystemLimit() async {
         let list = await BundledSurahCatalog().list()
-        let plan = ReminderPlan(dailyReminderOn: true, verseOfDayOn: true)
+        let plan = ReminderPlan(dailyReminderOn: true, verseOfDayOn: true, nightSurahsOn: true)
         let out = ReminderPlanner.requests(plan: plan, dailyMinutes: 10, from: at(5, 0), calendar: cal, surahs: list, texts: texts)
+        #expect(out.count == 1 + ReminderPlanner.defaultDays + 2)
         #expect(out.count <= 64)
+        #expect(Set(out.map(\.id)).count == out.count)
+    }
+
+    @Test func nightSurahsAreTwoSeparateRemindersAtNine() async throws {
+        let list = await BundledSurahCatalog().list()
+        let out = ReminderPlanner.requests(plan: ReminderPlan(nightSurahsOn: true), dailyMinutes: 10, from: at(22, 0), calendar: cal, surahs: list, texts: texts)
+        #expect(out.count == 2)
+        let mulk = try #require(out.first { $0.id == ReminderPlanner.nightMulkID })
+        let quls = try #require(out.first { $0.id == ReminderPlanner.nightQulsID })
+        #expect(mulk.ayah == AyahRef(surah: 67, ayah: 1) && mulk.kind == .nightMulk)
+        #expect(quls.ayah == AyahRef(surah: 112, ayah: 1) && quls.kind == .nightQuls)
+        #expect(out.allSatisfy { $0.hour == 21 && $0.minute == 0 && $0.repeatsDaily })
+        #expect(mulk.title == "Surah Al-Mulk" && quls.body == "Quls before sleep")
+    }
+
+    @Test func nightSurahsKeepTheirTimeWhateverTheDailyTime() async {
+        let list = await BundledSurahCatalog().list()
+        let plan = ReminderPlan(dailyReminderOn: true, hour: 5, minute: 15, nightSurahsOn: true)
+        let out = ReminderPlanner.requests(plan: plan, dailyMinutes: 10, from: at(4, 0), calendar: cal, surahs: list, texts: texts)
+        #expect(out.first { $0.kind == .daily }?.hour == 5)
+        #expect(out.filter { $0.kind == .nightMulk || $0.kind == .nightQuls }.allSatisfy { $0.hour == 21 })
+    }
+
+    @Test func everyRequestSaysWhichReminderItIs() async {
+        let list = await BundledSurahCatalog().list()
+        let plan = ReminderPlan(dailyReminderOn: true, verseOfDayOn: true, nightSurahsOn: true)
+        let out = ReminderPlanner.requests(plan: plan, dailyMinutes: 10, from: at(5, 0), calendar: cal, surahs: list, texts: texts, days: 2)
+        #expect(out.map(\.kind) == [.daily, .nightMulk, .nightQuls, .verse, .verse])
     }
 }
 
@@ -154,11 +187,39 @@ struct ReaderProfileTests {
         #expect(decoded.reminders == ReminderPlan())
     }
 
+    @Test func aPlanSavedBeforeNightRemindersDecodesWithThemOff() throws {
+        let old = Data(#"{"dailyReminderOn": true, "hour": 7, "minute": 0, "verseOfDayOn": true}"#.utf8)
+        let plan = try JSONDecoder().decode(ReminderPlan.self, from: old)
+        #expect(plan.dailyReminderOn && plan.verseOfDayOn)
+        #expect(plan.nightSurahsOn == false)
+        #expect(ReminderPlan(nightSurahsOn: true).isAnyOn)
+    }
+
     @Test func storePersistsAcrossInstances() async {
         let suite = "noor.tests.profile.\(UUID().uuidString)"
         let profile = ReaderProfile(firstName: "Maryam", greeting: .sister)
         await UserDefaultsReaderProfileStore(suiteName: suite).save(profile)
         #expect(await UserDefaultsReaderProfileStore(suiteName: suite).current() == profile)
         UserDefaults.standard.removePersistentDomain(forName: suite)
+    }
+}
+
+struct AnalyticsSettingsTests {
+    @Test func analyticsIsOnForSettingsSavedBeforeTheSwitchExisted() throws {
+        let old = Data(#"{"showArabic": true, "hasCompletedOnboarding": true}"#.utf8)
+        #expect(try JSONDecoder().decode(ReaderSettings.self, from: old).analyticsEnabled)
+        let off = ReaderSettings(analyticsEnabled: false)
+        let roundTrip = try JSONDecoder().decode(ReaderSettings.self, from: JSONEncoder().encode(off))
+        #expect(roundTrip.analyticsEnabled == false)
+    }
+
+    @Test func aDisabledTrackerRecordsNothing() {
+        let tracker = InMemoryAnalyticsTracker()
+        tracker.log(.verseRandom)
+        tracker.setEnabled(false)
+        tracker.log(.ramadanOpen)
+        tracker.setUserProperty("ar", for: .appLanguage)
+        #expect(tracker.names == ["verse_random"])
+        #expect(tracker.properties.isEmpty)
     }
 }

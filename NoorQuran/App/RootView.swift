@@ -5,6 +5,7 @@ import FeatureOnboarding
 import FeatureProfile
 import FeatureRamadan
 import FeatureReader
+import NoorData
 import NoorDesign
 import NoorI18n
 import NoorModel
@@ -15,6 +16,15 @@ private enum AppTab: Hashable {
     case flow
     case dashboard
     case profile
+
+    var screen: AnalyticsScreen {
+        switch self {
+        case .home: .home
+        case .flow: .verseFlow
+        case .dashboard: .dashboard
+        case .profile: .profile
+        }
+    }
 }
 
 /// Navigation lives here, so features never import each other: a feature
@@ -42,6 +52,7 @@ struct RootView: View {
             } else if !settings.hasCompletedOnboarding {
                 if let onboarding {
                     OnboardingView(model: onboarding)
+                        .onAppear { container.analytics.log(.screenView(.onboarding)) }
                 } else {
                     // Made once and kept: the language step writes settings at
                     // once, and a model rebuilt on that change would restart the flow.
@@ -73,21 +84,24 @@ struct RootView: View {
                     bookmarks: container.bookmarks,
                     likes: container.likes,
                     languageCode: settings.effectiveLanguageCode,
+                    analytics: container.analytics,
                     onOpenListReader: { surah in
-                        selectedTab = .home
-                        homePath = [ReaderDestination(surahNumber: surah, mode: .read)]
+                        openReader(ReaderDestination(surahNumber: surah, mode: .read), from: .verseFlow)
                     }
                 )
             }
         }
         .sheet(isPresented: $showRamadan) {
             RamadanPlannerView(
-                model: RamadanViewModel(store: container.ramadan),
+                model: RamadanViewModel(store: container.ramadan, analytics: container.analytics),
                 onOpenReader: { destination in
-                    selectedTab = .home
-                    homePath = [destination]
+                    openReader(destination, from: .ramadan)
                 }
             )
+            .onAppear {
+                container.analytics.log(.ramadanOpen)
+                container.analytics.log(.screenView(.ramadan))
+            }
         }
         .sheet(isPresented: Binding(
             get: { readingTextModel != nil },
@@ -104,7 +118,8 @@ struct RootView: View {
             set: { if !$0 { feedbackPagePath = nil } }
         )) {
             if let page = feedbackPagePath {
-                FeedbackSheet(model: FeedbackViewModel(sender: container.feedback, pagePath: page))
+                FeedbackSheet(model: FeedbackViewModel(sender: container.feedback, pagePath: page, analytics: container.analytics))
+                    .onAppear { container.analytics.log(.screenView(.feedback)) }
             }
         }
         .task {
@@ -134,10 +149,24 @@ struct RootView: View {
         // onboarding here: a tap that launched the app arrives before settings
         // load, and reminders only exist once onboarding is done.
         .task {
-            for await ayah in container.reminderScheduler.taps {
-                selectedTab = .home
-                homePath = [ReaderDestination(surahNumber: ayah.surah, mode: .read)]
+            for await tap in container.reminderScheduler.taps {
+                if let kind = tap.kind {
+                    container.analytics.log(.reminderOpen(kind: kind))
+                }
+                openReader(ReaderDestination(surahNumber: tap.ayah.surah, mode: .read), from: .notification)
             }
+        }
+    }
+
+    /// Every way into the reader goes through here, so `surah_open` always
+    /// says where the reader came from (the top-surahs report).
+    private func openReader(_ destination: ReaderDestination, from source: SurahOpenSource) {
+        container.analytics.log(.surahOpen(surah: destination.surahNumber, mode: destination.mode, source: source))
+        selectedTab = .home
+        if source == .home {
+            homePath.append(destination)
+        } else {
+            homePath = [destination]
         }
     }
 
@@ -147,8 +176,7 @@ struct RootView: View {
                 settings = await container.settings.current()
                 await container.refreshReminders()
                 if exit == .readFatihah {
-                    selectedTab = .home
-                    homePath = [ReaderDestination(surahNumber: 1, mode: .read)]
+                    openReader(ReaderDestination(surahNumber: 1, mode: .read), from: .onboarding)
                 }
                 onboarding = nil
             }
@@ -162,7 +190,7 @@ struct RootView: View {
                     model: HomeViewModel(catalog: container.surahs),
                     onOpenRamadan: { showRamadan = true },
                     onOpenFlow: { flowSurah = $0 },
-                    onOpenReader: { homePath.append($0) }
+                    onOpenReader: { openReader($0, from: .home) }
                 )
                 .navigationDestination(for: ReaderDestination.self) { destination in
                     readerView(for: destination, path: $homePath)
@@ -187,9 +215,9 @@ struct RootView: View {
                 likes: container.likes,
                 languageCode: settings.effectiveLanguageCode,
                 embeddedInTab: true,
+                analytics: container.analytics,
                 onOpenListReader: { surah in
-                    selectedTab = .home
-                    homePath = [ReaderDestination(surahNumber: surah, mode: .read)]
+                    openReader(ReaderDestination(surahNumber: surah, mode: .read), from: .verseFlow)
                 }
             )
             .tabItem {
@@ -199,12 +227,11 @@ struct RootView: View {
 
             NavigationStack {
                 DashboardView(
-                    model: DashboardViewModel(activity: container.activity, ramadan: container.ramadan),
+                    model: DashboardViewModel(activity: container.activity, ramadan: container.ramadan, analytics: container.analytics),
                     onOpenRamadan: { showRamadan = true },
                     onOpenFeedback: { feedbackPagePath = "dashboard" },
                     onStartReading: {
-                        selectedTab = .home
-                        homePath = [ReaderDestination(surahNumber: 1, mode: .read)]
+                        openReader(ReaderDestination(surahNumber: 1, mode: .read), from: .dashboard)
                     }
                 )
             }
@@ -215,8 +242,9 @@ struct RootView: View {
 
             NavigationStack {
                 ProfileView(
-                    model: ProfileViewModel(auth: container.auth, settings: container.settings),
+                    model: ProfileViewModel(auth: container.auth, settings: container.settings, analytics: container.analytics),
                     modelStorage: container.recitationModel,
+                    reminders: container.remindersSettings(),
                     onOpenFeedback: { feedbackPagePath = "profile" },
                     onOpenReadingText: {
                         readingTextModel = ReaderViewModel(
@@ -226,7 +254,8 @@ struct RootView: View {
                             translations: container.translations,
                             languageCode: settings.effectiveLanguageCode,
                             settings: container.settings,
-                            wordByWord: container.wordByWord
+                            wordByWord: container.wordByWord,
+                            analytics: container.analytics
                         )
                     }
                 )
@@ -235,6 +264,9 @@ struct RootView: View {
                 Label(L10n.text(.tabsProfile), systemImage: "person.crop.circle.fill")
             }
             .tag(AppTab.profile)
+        }
+        .onChange(of: selectedTab, initial: true) { _, tab in
+            container.analytics.log(.screenView(tab.screen))
         }
     }
 
@@ -247,7 +279,8 @@ struct RootView: View {
                 translations: container.translations,
                 languageCode: settings.effectiveLanguageCode,
                 settings: container.settings,
-                wordByWord: container.wordByWord
+                wordByWord: container.wordByWord,
+                analytics: container.analytics
             ),
             initialMode: destination.mode,
             pronunciation: container.pronunciation,
@@ -255,6 +288,7 @@ struct RootView: View {
             tafseer: container.tafseer,
             onNavigateSurah: { next in
                 let nextDestination = ReaderDestination(surahNumber: next, mode: destination.mode)
+                container.analytics.log(.surahOpen(surah: next, mode: destination.mode, source: .nextPrevious))
                 if !path.wrappedValue.isEmpty {
                     path.wrappedValue[path.wrappedValue.count - 1] = nextDestination
                 } else {

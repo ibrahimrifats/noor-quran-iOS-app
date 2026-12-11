@@ -73,6 +73,7 @@ struct OnboardingViewModelTests {
         let profiles = InMemoryReaderProfileStore()
         let reminders: InMemoryReminderScheduler
         let auth = MockAuthSession()
+        let analytics = InMemoryAnalyticsTracker()
 
         init(reminders: InMemoryReminderScheduler = InMemoryReminderScheduler()) {
             self.reminders = reminders
@@ -82,7 +83,8 @@ struct OnboardingViewModelTests {
             OnboardingDependencies(
                 settings: settings, auth: auth, activity: activity, profiles: profiles,
                 reminders: reminders, translations: StubTranslations(),
-                scripture: StubScripture(), wordByWord: StubWords()
+                scripture: StubScripture(), wordByWord: StubWords(),
+                analytics: analytics
             )
         }
     }
@@ -115,6 +117,20 @@ struct OnboardingViewModelTests {
         #expect(profile.goals == [.recite])
         #expect(profile.arabicLevel == .slow)
         #expect(exit.value == .readFatihah)
+        #expect(fx.analytics.events.last == .onboardingComplete(
+            exit: "read_fatihah", dailyMinutes: 15, arabicLevel: .slow, goals: [.recite]
+        ))
+    }
+
+    @Test func theFunnelCountsEachScreenReached() async {
+        let fx = Fixture()
+        let model = OnboardingViewModel(dependencies: fx.dependencies) { _ in }
+        await model.start()
+        model.goNext()
+        #expect(fx.analytics.events == [
+            .onboardingStepView(step: "welcome", index: 0),
+            .onboardingStepView(step: "language", index: 1),
+        ])
     }
 
     @Test func aTouchedSwitchSurvivesALevelChange() {
@@ -137,6 +153,7 @@ struct OnboardingViewModelTests {
         let model = OnboardingViewModel(dependencies: fx.dependencies) { _ in }
         await model.allowNotifications()
         #expect(await fx.reminders.promptCount == 1)
+        #expect(fx.analytics.events.contains(.notificationPermission(allowed: false, source: .onboarding)))
         #expect(!model.answers.reminders.isAnyOn)
     }
 

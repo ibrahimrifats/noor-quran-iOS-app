@@ -32,6 +32,7 @@ public struct VerseFlowView: View {
     private let likes: any LikeStore
     private let languageCode: String
     private let onOpenListReader: ((Int) -> Void)?
+    private let analytics: any AnalyticsTracker
     /// True when shown as a tab: there is nothing to dismiss, and the tab bar
     /// owns the bottom edge, so the pager must stay above it.
     private let embeddedInTab: Bool
@@ -49,6 +50,7 @@ public struct VerseFlowView: View {
         likes: any LikeStore = InMemoryLikeStore(),
         languageCode: String = "en",
         embeddedInTab: Bool = false,
+        analytics: any AnalyticsTracker = NoAnalyticsTracker(),
         onOpenListReader: ((Int) -> Void)? = nil
     ) {
         _surahNumber = State(initialValue: initialSurah)
@@ -59,7 +61,8 @@ public struct VerseFlowView: View {
             translations: translations,
             languageCode: languageCode,
             settings: settings,
-            wordByWord: wordByWord
+            wordByWord: wordByWord,
+            analytics: analytics
         ))
         self.catalog = catalog
         self.scripture = scripture
@@ -72,6 +75,7 @@ public struct VerseFlowView: View {
         self.languageCode = languageCode
         self.onOpenListReader = onOpenListReader
         self.embeddedInTab = embeddedInTab
+        self.analytics = analytics
     }
 
     public var body: some View {
@@ -249,6 +253,7 @@ public struct VerseFlowView: View {
                         Task {
                             let nowLiked = await likes.toggle(ref)
                             if nowLiked { likedAyat.insert(ref) } else { likedAyat.remove(ref) }
+                            if nowLiked { analytics.log(.verseLike(surah: ref.surah)) }
                         }
                     } label: {
                         actionGlyph(
@@ -261,6 +266,7 @@ public struct VerseFlowView: View {
                     // Save / Bookmark
                     Button {
                         guard let ref else { return }
+                        if !isSaved { analytics.log(.verseBookmark(surah: ref.surah)) }
                         Task { try? await bookmarks.toggle(ref) }
                     } label: {
                         actionGlyph(
@@ -274,12 +280,17 @@ public struct VerseFlowView: View {
                     ShareLink(item: shareBody) {
                         actionGlyph(systemName: "paperplane", tint: .primary)
                     }
+                    // ShareLink has no action hook; a simultaneous tap counts the open of the share sheet.
+                    .simultaneousGesture(TapGesture().onEnded {
+                        if let ref { analytics.log(.verseShare(surah: ref.surah)) }
+                    })
 
                     // 3-dot Menu (Tafseer, Reader Settings, List View)
                     Menu {
                         if tafseerReader != nil {
                             Button {
                                 tafseerAyah = ayah.number
+                                readerModel.tafseerOpened()
                             } label: {
                                 Label(L10n.text(.tafseerOpen), systemImage: "book.closed")
                             }
@@ -459,13 +470,15 @@ public struct VerseFlowView: View {
             translations: translations,
             languageCode: languageCode,
             settings: settingsStore,
-            wordByWord: wordByWord
+            wordByWord: wordByWord,
+            analytics: analytics
         )
         Task { await readerModel.load() }
     }
 
     private func jumpToRandomAyah() {
         guard let picked = allSurahs.randomElement() else { return }
+        analytics.log(.verseRandom)
         let randomAyah = Int.random(in: 1...max(1, picked.ayahCount))
         switchSurah(to: picked.number, ayah: randomAyah)
     }

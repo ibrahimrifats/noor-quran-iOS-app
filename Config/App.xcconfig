@@ -5,6 +5,11 @@
 SUPABASE_URL =
 SUPABASE_PUBLISHABLE_KEY =
 QURANLAB_KEY =
+// Google Analytics for Firebase (public client values; empty = no analytics). ADR 0007.
+FIREBASE_GOOGLE_APP_ID =
+FIREBASE_GCM_SENDER_ID =
+FIREBASE_API_KEY =
+FIREBASE_PROJECT_ID =
 NOOR_WEB_ORIGIN = https:/$()/learnquranwithai.org
 
 #include? "Secrets.xcconfig"

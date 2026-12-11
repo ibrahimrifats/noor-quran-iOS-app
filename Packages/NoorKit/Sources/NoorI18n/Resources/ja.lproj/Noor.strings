@@ -345,3 +345,54 @@
 "onboarding.done.focus" = "目的";
 "onboarding.done.start" = "開端章から始める";
 "onboarding.done.home" = "ホームへ";
+"tajweedChecks.settingTitle" = "タジュウィードの確認を表示（ベータ）";
+"tajweedChecks.settingBody" = "1節を朗誦したあと、AIが異なる音として聞き取った箇所を表示します（文字、ハラカート、母音の長さ、マッド、カルカラ、シャッダ）。これらの確認はまだ検証されておらず、誤判定する場合があります。";
+"tajweedChecks.focusHint" = "練習する節をタップしてください";
+"tajweedChecks.checking" = "確認中…";
+/* args: count */
+"tajweedChecks.seeDetails" = "詳細を見る（%1$lld）";
+"tajweedChecks.nothingFlagged" = "この節では確認項目はありません";
+"tajweedChecks.nextAyah" = "次の節";
+"tajweedChecks.sheetTitle" = "AIが聞き取った内容";
+/* args: number */
+"tajweedChecks.word" = "語 %1$@";
+"tajweedChecks.notValidated" = "未検証";
+/* args: heard, expected */
+"tajweedChecks.heardInstead" = "節の %2$@ に対して %1$@ と聞こえました";
+/* args: expected */
+"tajweedChecks.notHeard" = "%1$@ が聞こえませんでした";
+/* args: count, allowed */
+"tajweedChecks.maddHeld" = "%2$@ 拍のところ約 %1$lld 拍伸ばされました";
+/* args: letter */
+"tajweedChecks.qalqalahNotHeard" = "%1$@ のカルカラが聞こえませんでした";
+/* args: letter */
+"tajweedChecks.shaddaNotHeard" = "%1$@ のシャッダが聞こえませんでした";
+"tajweedChecks.citationTitle" = "この規則が記されている文献";
+"tajweedChecks.categories.letters" = "文字";
+"tajweedChecks.categories.harakat" = "ハラカート";
+"tajweedChecks.categories.vowelLength" = "長母音・短母音";
+"tajweedChecks.categories.tajweed" = "タジュウィードの規則";
+"tajweedChecks.sounds.a" = "ファトハ";
+"tajweedChecks.sounds.i" = "カスラ";
+"tajweedChecks.sounds.u" = "ダンマ";
+"tajweedChecks.sounds.aa" = "長ファトハ (ā)";
+"tajweedChecks.sounds.ii" = "長カスラ (ī)";
+"tajweedChecks.sounds.uu" = "長ダンマ (ū)";
+"tajweedChecks.sounds.nasal" = "イフファーの鼻音";
+"tajweedChecks.citationStatus.quoted" = "引用文はこのページにあります";
+"tajweedChecks.citationStatus.bayt" = "引用された詩句はこのページにあります";
+"tajweedChecks.citationStatus.onCitedPage" = "このページに規則の用語が載っています";
+"tajweedChecks.citationStatus.located" = "規則の用語からこの文献内で見つかりました";
+"reminders.title" = "リマインダー";
+"reminders.daily" = "毎日のリマインダー";
+"reminders.time" = "時刻";
+"reminders.verseOfDay" = "今日のアーヤ";
+"reminders.night" = "夜のスーラ（午後9時）";
+"reminders.nightBody" = "午後9時に2つのリマインダー：ムルク章と、イフラース章・ファラク章・ナース章。";
+"reminders.denied" = "Noorの通知はオフになっています。iOSの設定アプリでオンにできます。";
+"reminders.nightMulkTitle" = "ムルク章";
+"reminders.nightMulkBody" = "寝る前に、ムルク章と数分を。";
+"reminders.nightQulsTitle" = "イフラース章・ファラク章・ナース章";
+"reminders.nightQulsBody" = "一日の終わりに、クルアーンの最後の3つのスーラを。";
+"usageData.title" = "匿名の利用データを共有";
+"usageData.body" = "Google Analyticsで、どの機能が使われているかを知るのに役立ちます。名前、メール、読誦、位置情報は送信しません。";

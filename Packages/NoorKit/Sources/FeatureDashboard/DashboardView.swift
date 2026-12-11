@@ -14,10 +14,16 @@ public final class DashboardViewModel {
 
     private let activity: any ActivityStore
     private let ramadan: any RamadanPlanStore
+    private let analytics: any AnalyticsTracker
 
-    public init(activity: any ActivityStore, ramadan: any RamadanPlanStore) {
+    public init(
+        activity: any ActivityStore,
+        ramadan: any RamadanPlanStore,
+        analytics: any AnalyticsTracker = NoAnalyticsTracker()
+    ) {
         self.activity = activity
         self.ramadan = ramadan
+        self.analytics = analytics
     }
 
     public func load() async {
@@ -28,6 +34,7 @@ public final class DashboardViewModel {
 
     public func updateDailyGoal(_ minutes: Int) async {
         await activity.setDailyGoal(minutes)
+        analytics.log(.dailyGoalSet(minutes: minutes))
         await load()
     }
 }

@@ -43,6 +43,7 @@ dependency map. The compiler lets a target import only what it declares.
 | `NoorData` | Contract DTOs and mappers, the data **ports**, and their adapters | NoorModel, NoorCommon, NoorNetwork, NoorStorage |
 | `NoorAudio` | `RecitationAudio` port, `SourceFailover`, `AyahAudioURLs` | NoorModel, NoorCommon |
 | `NoorReminders` | `UserNotificationReminderScheduler`: local reminders behind NoorData's `ReminderScheduler` port (the rule for each day's verse, `VerseOfTheDay`, lives in NoorData) | NoorModel, NoorData |
+| `NoorAnalyticsFirebase` | `FirebaseAnalyticsTracker`: anonymous usage events behind NoorData's `AnalyticsTracker` port, typed by NoorModel's `AnalyticsEvent` (ADR 0007; catalog in `learn-quran-with-ai/docs/analytics/events.md`) | NoorModel, NoorData, Firebase (`FirebaseAnalyticsCore`, no ad ID) |
 | `NoorRecitation` | `PronunciationEngine` port + mock (the Quran Lab SDK adapter comes in a task) | NoorModel |
 | `NoorI18n` | UI text **generated** from the web's `en.json` (56 languages), `L10n`, `LocaleDefaults` | NoorModel |
 | `NoorDesign` | `NoorTheme`, fonts and shared SwiftUI components | nothing |
@@ -148,7 +149,7 @@ rules are in `.agents/skills/quranlab-sdk/SKILL.md`:
 | Transport | ATS defaults (HTTPS only), with local networking allowed only for the debug web server. `URLPolicy` checks every URL and the final URL after redirects. No cookies, no URL cache. |
 | Untrusted input | Typed `Decodable` models, a 32 MB body cap, `SafePath` against path traversal, and tafseer and footnotes shown as plain `Text`, never HTML or Markdown. |
 | Sign-in (task) | `ASWebAuthenticationSession` with PKCE, never a WebView. Session in the Keychain (`ThisDeviceOnly`). |
-| Privacy | No personal data in logs (`NoorLog`). Recitation audio stays on the device. Bookmarks, progress and settings stay local unless a reviewed migration adds sync. `PrivacyInfo.xcprivacy` is added in task 028. |
+| Privacy | No personal data in logs (`NoorLog`). Recitation audio stays on the device. Bookmarks, progress and settings stay local unless a reviewed migration adds sync. Usage events: only the typed `AnalyticsEvent` catalog, no ad ID, off switch in Profile (ADR 0007). `NoorQuran/PrivacyInfo.xcprivacy` declares them; task 028 reviews it before release. |
 | Supply chain | Pinned package versions, Dependabot, CodeQL, gitleaks in CI. |
 
 ## Debugging

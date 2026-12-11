@@ -15,6 +15,7 @@ public struct OnboardingDependencies: Sendable {
     public let translations: any TranslationCatalog
     public let scripture: any ScriptureReader
     public let wordByWord: any WordByWordReader
+    public let analytics: any AnalyticsTracker
 
     public init(
         settings: any SettingsStore,
@@ -24,7 +25,8 @@ public struct OnboardingDependencies: Sendable {
         reminders: any ReminderScheduler,
         translations: any TranslationCatalog,
         scripture: any ScriptureReader,
-        wordByWord: any WordByWordReader
+        wordByWord: any WordByWordReader,
+        analytics: any AnalyticsTracker = NoAnalyticsTracker()
     ) {
         self.settings = settings
         self.auth = auth
@@ -34,6 +36,7 @@ public struct OnboardingDependencies: Sendable {
         self.translations = translations
         self.scripture = scripture
         self.wordByWord = wordByWord
+        self.analytics = analytics
     }
 }
 
@@ -104,6 +107,7 @@ public final class OnboardingViewModel {
     public func start() async {
         context.isSignedIn = await deps.auth.user != nil
         context.canAskNotifications = await deps.reminders.authorization() == .notDetermined
+        logStepView()
         await loadTranslations()
     }
 
@@ -116,7 +120,13 @@ public final class OnboardingViewModel {
         history.append(step)
         movedForward = true
         step = next
+        logStepView()
         if next == .style { refreshPreview() }
+    }
+
+    /// One event per screen reached going forward: the drop-off funnel.
+    private func logStepView() {
+        deps.analytics.log(.onboardingStepView(step: String(describing: step), index: step.rawValue))
     }
 
     public func goBack() {
@@ -280,6 +290,7 @@ public final class OnboardingViewModel {
     /// Shows the system prompt (the reader asked for reminders on the step before).
     public func allowNotifications() async {
         let result = await deps.reminders.requestAuthorization()
+        deps.analytics.log(.notificationPermission(allowed: result == .allowed, source: .onboarding))
         context.canAskNotifications = false
         if result != .allowed {
             answers.reminders.dailyReminderOn = false
@@ -298,20 +309,21 @@ public final class OnboardingViewModel {
     // MARK: Sync
 
     public func signInWithApple() async {
-        await signIn { try await $0.signInWithApple() }
+        await signIn(.apple) { try await $0.signInWithApple() }
     }
 
     public func signInWithGoogle() async {
-        await signIn { try await $0.signInWithGoogle() }
+        await signIn(.google) { try await $0.signInWithGoogle() }
     }
 
-    private func signIn(_ action: (any AuthSession) async throws -> Void) async {
+    private func signIn(_ method: SignInMethod, _ action: (any AuthSession) async throws -> Void) async {
         signInError = nil
         isSigningIn = true
         defer { isSigningIn = false }
         do {
             try await action(deps.auth)
             if await deps.auth.user != nil {
+                deps.analytics.log(.login(method: method))
                 context.isSignedIn = true
                 goNext()
             }
@@ -344,6 +356,12 @@ public final class OnboardingViewModel {
         await deps.activity.setDailyGoal(chosen.dailyMinutes)
         await deps.profiles.save(chosen.profile)
         await deps.settings.update { $0.hasCompletedOnboarding = true }
+        deps.analytics.log(.onboardingComplete(
+            exit: exit == .readFatihah ? "read_fatihah" : "home",
+            dailyMinutes: chosen.dailyMinutes,
+            arabicLevel: chosen.profile.arabicLevel,
+            goals: chosen.profile.goals
+        ))
         onComplete(exit)
     }
 }

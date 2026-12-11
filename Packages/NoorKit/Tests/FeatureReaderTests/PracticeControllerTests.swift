@@ -26,6 +26,42 @@ struct PracticeControllerTests {
         #expect(await activity.log().stats().totalPracticeSessions == 1)
     }
 
+    @Test func aFinishedTakeIsReportedOnceAsEnded() async {
+        let tracker = InMemoryAnalyticsTracker()
+        let controller = PracticeController(engine: MockPronunciationEngine(), analytics: tracker, requestMicPermission: { true })
+        await controller.start(surah: 112, ayahNumbers: [1, 2], mode: .memorize)
+        try? await Task.sleep(for: .milliseconds(30))
+        controller.stop()
+        try? await Task.sleep(for: .milliseconds(30))
+        controller.reset() // after the end: no second report
+
+        let ends = tracker.events.filter { if case .practiceEnd = $0 { true } else { false } }
+        #expect(ends.count == 1)
+        if case let .practiceEnd(surah, mode, result, _, _) = ends.first {
+            #expect(surah == 112 && mode == .memorize && result == .ended)
+        }
+        #expect(tracker.events.first == .micPermission(granted: true))
+        #expect(tracker.events.contains(.practiceStart(surah: 112, mode: .memorize)))
+    }
+
+    @Test func leavingMidTakeIsReportedAsCancelled() async {
+        let tracker = InMemoryAnalyticsTracker()
+        let controller = PracticeController(engine: ScriptedChecksEngine(), analytics: tracker, requestMicPermission: { true })
+        await controller.start(surah: 1, ayahNumbers: [1])
+        controller.reset()
+        #expect(tracker.names == ["mic_permission", "practice_start", "practice_end"])
+        if case let .practiceEnd(_, mode, result, _, _) = tracker.events.last {
+            #expect(mode == .ai && result == .cancelled)
+        }
+    }
+
+    @Test func aDeniedMicrophoneIsReportedWithoutATake() async {
+        let tracker = InMemoryAnalyticsTracker()
+        let controller = PracticeController(engine: MockPronunciationEngine(), analytics: tracker, requestMicPermission: { false })
+        await controller.start(surah: 1, ayahNumbers: [1])
+        #expect(tracker.events == [.micPermission(granted: false)])
+    }
+
     @Test func reportsPermissionDeniedWithoutStartingEngine() async {
         let engine = MockPronunciationEngine()
         let controller = PracticeController(

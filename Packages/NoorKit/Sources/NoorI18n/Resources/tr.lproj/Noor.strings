@@ -703,3 +703,54 @@
 "onboarding.done.focus" = "Odak";
 "onboarding.done.start" = "Fâtiha ile başla";
 "onboarding.done.home" = "Ana sayfaya git";
+"tajweedChecks.settingTitle" = "Tecvid kontrollerini göster (beta)";
+"tajweedChecks.settingBody" = "Bir ayeti okuduktan sonra yapay zekânın farklı duyduğu yerleri görün: harfler, harekeler, ünlü uzunluğu, med, kalkale ve şedde. Bu kontroller henüz doğrulanmamıştır ve yanılabilir.";
+"tajweedChecks.focusHint" = "Çalışmak için bir ayete dokunun";
+"tajweedChecks.checking" = "Kontrol ediliyor…";
+/* args: count */
+"tajweedChecks.seeDetails" = "Ayrıntıları gör (%1$lld)";
+"tajweedChecks.nothingFlagged" = "Bu ayette işaretlenen kontrol yok";
+"tajweedChecks.nextAyah" = "Sonraki ayet";
+"tajweedChecks.sheetTitle" = "Yapay zekânın duyduğu";
+/* args: number */
+"tajweedChecks.word" = "Kelime %1$@";
+"tajweedChecks.notValidated" = "Henüz doğrulanmadı";
+/* args: heard, expected */
+"tajweedChecks.heardInstead" = "Ayette %2$@ varken %1$@ duyuldu";
+/* args: expected */
+"tajweedChecks.notHeard" = "%1$@ duyulmadı";
+/* args: count, allowed */
+"tajweedChecks.maddHeld" = "%2$@ beklenirken yaklaşık %1$lld ölçü uzatıldı";
+/* args: letter */
+"tajweedChecks.qalqalahNotHeard" = "%1$@ üzerinde kalkale duyulmadı";
+/* args: letter */
+"tajweedChecks.shaddaNotHeard" = "%1$@ üzerinde şedde duyulmadı";
+"tajweedChecks.citationTitle" = "Kitaplar bu kuralı nerede belirtir";
+"tajweedChecks.categories.letters" = "Harfler";
+"tajweedChecks.categories.harakat" = "Harekeler";
+"tajweedChecks.categories.vowelLength" = "Uzun / kısa ünlüler";
+"tajweedChecks.categories.tajweed" = "Tecvid kuralları";
+"tajweedChecks.sounds.a" = "fetha";
+"tajweedChecks.sounds.i" = "kesra";
+"tajweedChecks.sounds.u" = "damme";
+"tajweedChecks.sounds.aa" = "uzun fetha (ā)";
+"tajweedChecks.sounds.ii" = "uzun kesra (ī)";
+"tajweedChecks.sounds.uu" = "uzun damme (ū)";
+"tajweedChecks.sounds.nasal" = "ihfa geniz sesi";
+"tajweedChecks.citationStatus.quoted" = "Alıntılanan sözler bu sayfada yer alır";
+"tajweedChecks.citationStatus.bayt" = "Alıntılanan beyit bu sayfada yer alır";
+"tajweedChecks.citationStatus.onCitedPage" = "Bu sayfa kuralın terimlerini içerir";
+"tajweedChecks.citationStatus.located" = "Bu eserde kuralın terimleriyle bulundu";
+"reminders.title" = "Hatırlatıcılar";
+"reminders.daily" = "Günlük hatırlatıcı";
+"reminders.time" = "Saat";
+"reminders.verseOfDay" = "Günün Ayeti";
+"reminders.night" = "Saat 21:00'de gece sureleri";
+"reminders.nightBody" = "Saat 21:00'de iki hatırlatıcı: Mülk Suresi ile İhlas, Felak ve Nas sureleri.";
+"reminders.denied" = "Noor için bildirimler kapalı. iOS Ayarlar uygulamasından açabilirsiniz.";
+"reminders.nightMulkTitle" = "Mülk Suresi";
+"reminders.nightMulkBody" = "Uyumadan önce Mülk Suresi ile birkaç dakika.";
+"reminders.nightQulsTitle" = "İhlas, Felak ve Nas";
+"reminders.nightQulsBody" = "Gününü Kur'an'ın son üç suresiyle bitir.";
+"usageData.title" = "Anonim kullanım verilerini paylaş";
+"usageData.body" = "Hangi özelliklerin kullanıldığını Google Analytics ile görmemize yardımcı olur. Adınız, e-postanız, tilavetiniz veya konumunuz asla gönderilmez.";

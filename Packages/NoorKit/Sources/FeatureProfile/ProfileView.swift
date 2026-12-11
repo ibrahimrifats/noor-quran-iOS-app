@@ -18,10 +18,12 @@ public final class ProfileViewModel {
 
     private let auth: any AuthSession
     private let settingsStore: any SettingsStore
+    private let analytics: any AnalyticsTracker
 
-    public init(auth: any AuthSession, settings: any SettingsStore) {
+    public init(auth: any AuthSession, settings: any SettingsStore, analytics: any AnalyticsTracker = NoAnalyticsTracker()) {
         self.auth = auth
         self.settingsStore = settings
+        self.analytics = analytics
     }
 
     public func load() async {
@@ -30,20 +32,21 @@ public final class ProfileViewModel {
     }
 
     public func signInWithGoogle() async {
-        await signIn { try await $0.signInWithGoogle() }
+        await signIn(.google) { try await $0.signInWithGoogle() }
     }
 
     public func signInWithApple() async {
-        await signIn { try await $0.signInWithApple() }
+        await signIn(.apple) { try await $0.signInWithApple() }
     }
 
-    private func signIn(_ action: (any AuthSession) async throws -> Void) async {
+    private func signIn(_ method: SignInMethod, _ action: (any AuthSession) async throws -> Void) async {
         authError = nil
         isSigningIn = true
         defer { isSigningIn = false }
         do {
             try await action(auth)
             user = await auth.user
+            if user != nil { analytics.log(.login(method: method)) }
         } catch AuthError.notConfigured {
             authError = L10n.text(.authNotConfigured)
         } catch {
@@ -60,6 +63,7 @@ public final class ProfileViewModel {
         L10n.setLanguage(code)
         await settingsStore.update { $0.appLanguageCode = code }
         settings = await settingsStore.current()
+        analytics.log(.languageChange(language: code))
     }
 
     public func setAppearance(_ appearance: AppAppearance) async {
@@ -71,6 +75,13 @@ public final class ProfileViewModel {
         await settingsStore.update { $0.showTajweedChecks = enabled }
         settings = await settingsStore.current()
     }
+
+    /// The reader's off switch for usage events. Applied at once, and kept for next launches.
+    public func setAnalyticsEnabled(_ enabled: Bool) async {
+        await settingsStore.update { $0.analyticsEnabled = enabled }
+        analytics.setEnabled(enabled)
+        settings = await settingsStore.current()
+    }
 }
 
 /// Apple-HIG Profile & Settings tab: Google Account; General (language,
@@ -80,21 +91,25 @@ public final class ProfileViewModel {
 public struct ProfileView: View {
     @State private var model: ProfileViewModel
     @State private var modelRow: RecitationModelRowModel?
+    @State private var reminders: RemindersSettingsModel?
     @Environment(\.colorScheme) private var colorScheme
     private let onOpenFeedback: () -> Void
     private let onOpenReadingText: (() -> Void)?
 
     /// - Parameters:
     ///   - modelStorage: nil hides the AI model row (no recitation SDK in this build).
+    ///   - reminders: nil hides the Reminders section.
     ///   - onOpenReadingText: nil hides the Reading text row.
     public init(
         model: ProfileViewModel,
         modelStorage: (any RecitationModelStorage)? = nil,
+        reminders: RemindersSettingsModel? = nil,
         onOpenFeedback: @escaping () -> Void,
         onOpenReadingText: (() -> Void)? = nil
     ) {
         _model = State(initialValue: model)
         _modelRow = State(initialValue: modelStorage.map { RecitationModelRowModel(storage: $0) })
+        _reminders = State(initialValue: reminders)
         self.onOpenFeedback = onOpenFeedback
         self.onOpenReadingText = onOpenReadingText
     }
@@ -125,6 +140,10 @@ public struct ProfileView: View {
                 if let onOpenReadingText {
                     readingTextRow(action: onOpenReadingText)
                 }
+            }
+
+            if let reminders {
+                RemindersSection(model: reminders)
             }
 
             if let modelRow {
@@ -162,6 +181,14 @@ public struct ProfileView: View {
             }
 
             Section(L10n.text(.settingsPageApp)) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle(L10n.text(.usageDataTitle), isOn: analyticsBinding)
+                        .tint(NoorTheme.accent)
+                    Text(L10n.text(.usageDataBody))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.vertical, 2)
                 Text(L10n.text(.settingsPageStorageNote))
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -297,6 +324,13 @@ public struct ProfileView: View {
         Binding(
             get: { model.settings.showTajweedChecks },
             set: { enabled in Task { await model.setShowTajweedChecks(enabled) } }
+        )
+    }
+
+    private var analyticsBinding: Binding<Bool> {
+        Binding(
+            get: { model.settings.analyticsEnabled },
+            set: { enabled in Task { await model.setAnalyticsEnabled(enabled) } }
         )
     }
 

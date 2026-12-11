@@ -12,6 +12,8 @@ struct NoorQuranApp: App {
                 .tint(NoorTheme.accent)
                 // Fresh server settings for the next screens; failures keep the cached copy.
                 .task {
+                    // After the first frame: Firebase adds nothing to launch time.
+                    await container.startAnalytics()
                     await container.appConfig.refresh()
                     #if DEBUG
                     if UserDefaults.standard.bool(forKey: "QuranLabSample"),

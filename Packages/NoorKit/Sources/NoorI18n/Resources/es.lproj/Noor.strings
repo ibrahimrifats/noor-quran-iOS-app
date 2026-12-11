@@ -703,3 +703,54 @@
 "onboarding.done.focus" = "Enfoque";
 "onboarding.done.start" = "Empezar con Al-Fatiha";
 "onboarding.done.home" = "Ir al inicio";
+"tajweedChecks.settingTitle" = "Mostrar comprobaciones de taywid (beta)";
+"tajweedChecks.settingBody" = "Después de recitar una aleya, ve dónde la IA escuchó algo distinto: letras, harakat, duración de vocales, madd, qalqalah y shadda. Estas comprobaciones aún no están validadas y pueden fallar.";
+"tajweedChecks.focusHint" = "Toca una aleya para practicarla";
+"tajweedChecks.checking" = "Comprobando…";
+/* args: count */
+"tajweedChecks.seeDetails" = "Ver detalles (%1$lld)";
+"tajweedChecks.nothingFlagged" = "No se señalaron comprobaciones en esta aleya";
+"tajweedChecks.nextAyah" = "Siguiente aleya";
+"tajweedChecks.sheetTitle" = "Lo que escuchó la IA";
+/* args: number */
+"tajweedChecks.word" = "Palabra %1$@";
+"tajweedChecks.notValidated" = "Aún no validado";
+/* args: heard, expected */
+"tajweedChecks.heardInstead" = "Se escuchó %1$@ donde la aleya tiene %2$@";
+/* args: expected */
+"tajweedChecks.notHeard" = "No se escuchó %1$@";
+/* args: count, allowed */
+"tajweedChecks.maddHeld" = "Se sostuvo unos %1$lld tiempos donde se esperan %2$@";
+/* args: letter */
+"tajweedChecks.qalqalahNotHeard" = "No se escuchó qalqalah en %1$@";
+/* args: letter */
+"tajweedChecks.shaddaNotHeard" = "No se escuchó shadda en %1$@";
+"tajweedChecks.citationTitle" = "Dónde exponen esta regla los libros";
+"tajweedChecks.categories.letters" = "Letras";
+"tajweedChecks.categories.harakat" = "Harakat";
+"tajweedChecks.categories.vowelLength" = "Vocales largas / cortas";
+"tajweedChecks.categories.tajweed" = "Reglas de taywid";
+"tajweedChecks.sounds.a" = "fatha";
+"tajweedChecks.sounds.i" = "kasra";
+"tajweedChecks.sounds.u" = "damma";
+"tajweedChecks.sounds.aa" = "fatha larga (ā)";
+"tajweedChecks.sounds.ii" = "kasra larga (ī)";
+"tajweedChecks.sounds.uu" = "damma larga (ū)";
+"tajweedChecks.sounds.nasal" = "nasal de ijfa";
+"tajweedChecks.citationStatus.quoted" = "Las palabras citadas están en esta página";
+"tajweedChecks.citationStatus.bayt" = "El verso citado está en esta página";
+"tajweedChecks.citationStatus.onCitedPage" = "Esta página contiene los términos de la regla";
+"tajweedChecks.citationStatus.located" = "Hallado en esta obra por los términos de la regla";
+"reminders.title" = "Recordatorios";
+"reminders.daily" = "Recordatorio diario";
+"reminders.time" = "Hora";
+"reminders.verseOfDay" = "Aleya del día";
+"reminders.night" = "Suras de la noche a las 21:00";
+"reminders.nightBody" = "Dos recordatorios a las 21:00: la sura Al-Mulk, y Al-Ijlas, Al-Falaq y An-Nas.";
+"reminders.denied" = "Las notificaciones de Noor están desactivadas. Puedes activarlas en la app Ajustes de iOS.";
+"reminders.nightMulkTitle" = "Sura Al-Mulk";
+"reminders.nightMulkBody" = "Unos minutos con la sura Al-Mulk antes de dormir.";
+"reminders.nightQulsTitle" = "Al-Ijlas, Al-Falaq y An-Nas";
+"reminders.nightQulsBody" = "Termina el día con las tres últimas suras del Corán.";
+"usageData.title" = "Compartir datos de uso anónimos";
+"usageData.body" = "Nos ayuda a ver qué funciones se usan, mediante Google Analytics. Nunca tu nombre, correo, recitación ni ubicación.";

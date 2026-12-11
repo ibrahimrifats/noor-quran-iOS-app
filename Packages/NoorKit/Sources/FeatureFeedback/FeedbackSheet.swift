@@ -20,10 +20,12 @@ public final class FeedbackViewModel {
 
     private let sender: any FeedbackSender
     private let pagePath: String
+    private let analytics: any AnalyticsTracker
 
-    public init(sender: any FeedbackSender, pagePath: String) {
+    public init(sender: any FeedbackSender, pagePath: String, analytics: any AnalyticsTracker = NoAnalyticsTracker()) {
         self.sender = sender
         self.pagePath = pagePath
+        self.analytics = analytics
     }
 
     public var remainingCharacters: Int {
@@ -57,6 +59,7 @@ public final class FeedbackViewModel {
         do {
             try await sender.send(input)
             isSent = true
+            analytics.log(.feedbackSubmit)
         } catch FeedbackError.rateLimited {
             errorMessage = L10n.text(.feedbackErrorsTooFast)
         } catch {

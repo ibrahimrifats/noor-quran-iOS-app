@@ -703,3 +703,54 @@
 "onboarding.done.focus" = "重点";
 "onboarding.done.start" = "从开端章开始";
 "onboarding.done.home" = "前往首页";
+"tajweedChecks.settingTitle" = "显示泰吉威德检查（测试版）";
+"tajweedChecks.settingBody" = "诵读一节经文后，查看 AI 听出差异的地方：字母、动符、长短元音、长音（麦德）、弹音（盖勒盖莱）和叠音（舍德）。这些检查尚未经过验证，可能存在偏差。";
+"tajweedChecks.focusHint" = "轻点一节经文进行练习";
+"tajweedChecks.checking" = "正在检查…";
+/* args: count */
+"tajweedChecks.seeDetails" = "查看详情（%1$lld）";
+"tajweedChecks.nothingFlagged" = "本节经文没有标记的检查项";
+"tajweedChecks.nextAyah" = "下一节经文";
+"tajweedChecks.sheetTitle" = "AI 听到的内容";
+/* args: number */
+"tajweedChecks.word" = "第 %1$@ 词";
+"tajweedChecks.notValidated" = "尚未验证";
+/* args: heard, expected */
+"tajweedChecks.heardInstead" = "经文为 %2$@，听成了 %1$@";
+/* args: expected */
+"tajweedChecks.notHeard" = "未听到 %1$@";
+/* args: count, allowed */
+"tajweedChecks.maddHeld" = "延长约 %1$lld 拍，应为 %2$@ 拍";
+/* args: letter */
+"tajweedChecks.qalqalahNotHeard" = "%1$@ 上未听到弹音";
+/* args: letter */
+"tajweedChecks.shaddaNotHeard" = "%1$@ 上未听到叠音";
+"tajweedChecks.citationTitle" = "典籍中关于此规则的出处";
+"tajweedChecks.categories.letters" = "字母";
+"tajweedChecks.categories.harakat" = "动符";
+"tajweedChecks.categories.vowelLength" = "长短元音";
+"tajweedChecks.categories.tajweed" = "泰吉威德规则";
+"tajweedChecks.sounds.a" = "开口符";
+"tajweedChecks.sounds.i" = "齐齿符";
+"tajweedChecks.sounds.u" = "合口符";
+"tajweedChecks.sounds.aa" = "长开口符 (ā)";
+"tajweedChecks.sounds.ii" = "长齐齿符 (ī)";
+"tajweedChecks.sounds.uu" = "长合口符 (ū)";
+"tajweedChecks.sounds.nasal" = "隐藏鼻音";
+"tajweedChecks.citationStatus.quoted" = "所引文字位于本页";
+"tajweedChecks.citationStatus.bayt" = "所引诗句位于本页";
+"tajweedChecks.citationStatus.onCitedPage" = "本页载有该规则的术语";
+"tajweedChecks.citationStatus.located" = "按规则术语在此典籍中找到";
+"reminders.title" = "提醒";
+"reminders.daily" = "每日提醒";
+"reminders.time" = "时间";
+"reminders.verseOfDay" = "每日一节";
+"reminders.night" = "晚间章节（晚上9点）";
+"reminders.nightBody" = "晚上9点两条提醒：国权章，以及忠诚章、曙光章和世人章。";
+"reminders.denied" = "Noor 的通知已关闭。你可以在 iOS 的“设置”应用中开启。";
+"reminders.nightMulkTitle" = "国权章";
+"reminders.nightMulkBody" = "睡前与国权章相伴几分钟。";
+"reminders.nightQulsTitle" = "忠诚章、曙光章和世人章";
+"reminders.nightQulsBody" = "以《古兰经》最后三章结束这一天。";
+"usageData.title" = "分享匿名使用数据";
+"usageData.body" = "通过 Google Analytics 帮助我们了解哪些功能被使用。绝不包括你的姓名、邮箱、诵读或位置。";

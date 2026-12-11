@@ -703,3 +703,54 @@
 "onboarding.done.focus" = "Fokus";
 "onboarding.done.start" = "Mulai dengan Al-Fatihah";
 "onboarding.done.home" = "Ke Beranda";
+"tajweedChecks.settingTitle" = "Tampilkan pemeriksaan tajwid (beta)";
+"tajweedChecks.settingBody" = "Setelah membaca satu ayat, lihat bagian yang didengar berbeda oleh AI: huruf, harakat, panjang vokal, mad, qalqalah, dan tasydid. Pemeriksaan ini belum divalidasi dan bisa keliru.";
+"tajweedChecks.focusHint" = "Ketuk satu ayat untuk melatihnya";
+"tajweedChecks.checking" = "Memeriksa…";
+/* args: count */
+"tajweedChecks.seeDetails" = "Lihat detail (%1$lld)";
+"tajweedChecks.nothingFlagged" = "Tidak ada pemeriksaan yang ditandai pada ayat ini";
+"tajweedChecks.nextAyah" = "Ayat berikutnya";
+"tajweedChecks.sheetTitle" = "Yang didengar AI";
+/* args: number */
+"tajweedChecks.word" = "Kata %1$@";
+"tajweedChecks.notValidated" = "Belum divalidasi";
+/* args: heard, expected */
+"tajweedChecks.heardInstead" = "Terdengar %1$@ pada bagian ayat %2$@";
+/* args: expected */
+"tajweedChecks.notHeard" = "%1$@ tidak terdengar";
+/* args: count, allowed */
+"tajweedChecks.maddHeld" = "Dipanjangkan sekitar %1$lld harakat dari %2$@ yang diharapkan";
+/* args: letter */
+"tajweedChecks.qalqalahNotHeard" = "Qalqalah tidak terdengar pada %1$@";
+/* args: letter */
+"tajweedChecks.shaddaNotHeard" = "Tasydid tidak terdengar pada %1$@";
+"tajweedChecks.citationTitle" = "Sumber kitab untuk kaidah ini";
+"tajweedChecks.categories.letters" = "Huruf";
+"tajweedChecks.categories.harakat" = "Harakat";
+"tajweedChecks.categories.vowelLength" = "Vokal panjang / pendek";
+"tajweedChecks.categories.tajweed" = "Kaidah tajwid";
+"tajweedChecks.sounds.a" = "fathah";
+"tajweedChecks.sounds.i" = "kasrah";
+"tajweedChecks.sounds.u" = "dammah";
+"tajweedChecks.sounds.aa" = "fathah panjang (ā)";
+"tajweedChecks.sounds.ii" = "kasrah panjang (ī)";
+"tajweedChecks.sounds.uu" = "dammah panjang (ū)";
+"tajweedChecks.sounds.nasal" = "dengung ikhfa";
+"tajweedChecks.citationStatus.quoted" = "Kutipan teks terdapat di halaman ini";
+"tajweedChecks.citationStatus.bayt" = "Bait yang dikutip terdapat di halaman ini";
+"tajweedChecks.citationStatus.onCitedPage" = "Halaman ini memuat istilah kaidah tersebut";
+"tajweedChecks.citationStatus.located" = "Ditemukan dalam kitab ini melalui istilah kaidahnya";
+"reminders.title" = "Pengingat";
+"reminders.daily" = "Pengingat harian";
+"reminders.time" = "Waktu";
+"reminders.verseOfDay" = "Ayat Hari Ini";
+"reminders.night" = "Surah malam pukul 21.00";
+"reminders.nightBody" = "Dua pengingat pukul 21.00: Surah Al-Mulk, serta Al-Ikhlas, Al-Falaq, dan An-Nas.";
+"reminders.denied" = "Notifikasi untuk Noor dimatikan. Anda dapat menyalakannya di aplikasi Pengaturan iOS.";
+"reminders.nightMulkTitle" = "Surah Al-Mulk";
+"reminders.nightMulkBody" = "Beberapa menit bersama Surah Al-Mulk sebelum tidur.";
+"reminders.nightQulsTitle" = "Al-Ikhlas, Al-Falaq, dan An-Nas";
+"reminders.nightQulsBody" = "Akhiri harimu dengan tiga surah terakhir Al-Qur'an.";
+"usageData.title" = "Bagikan data penggunaan anonim";
+"usageData.body" = "Membantu kami melihat fitur yang digunakan, melalui Google Analytics. Tidak pernah nama, email, bacaan, atau lokasi Anda.";

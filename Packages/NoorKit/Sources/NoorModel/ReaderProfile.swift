@@ -30,23 +30,30 @@ public struct ReminderPlan: Codable, Sendable, Equatable {
     public var hour: Int
     public var minute: Int
     public var verseOfDayOn: Bool
+    /// Two reminders at 9 PM: Surah Al-Mulk, and Al-Ikhlas, Al-Falaq and An-Nas.
+    public var nightSurahsOn: Bool
 
     public static let defaultHour = 6
     public static let defaultMinute = 30
+    /// Fixed at 9 PM (product decision); not a reader setting.
+    public static let nightHour = 21
+    public static let nightMinute = 0
 
     public init(
         dailyReminderOn: Bool = false,
         hour: Int = ReminderPlan.defaultHour,
         minute: Int = ReminderPlan.defaultMinute,
-        verseOfDayOn: Bool = false
+        verseOfDayOn: Bool = false,
+        nightSurahsOn: Bool = false
     ) {
         self.dailyReminderOn = dailyReminderOn
         self.hour = min(max(hour, 0), 23)
         self.minute = min(max(minute, 0), 59)
         self.verseOfDayOn = verseOfDayOn
+        self.nightSurahsOn = nightSurahsOn
     }
 
-    public var isAnyOn: Bool { dailyReminderOn || verseOfDayOn }
+    public var isAnyOn: Bool { dailyReminderOn || verseOfDayOn || nightSurahsOn }
 
     public init(from decoder: any Decoder) {
         let c = try? decoder.container(keyedBy: CodingKeys.self)
@@ -54,7 +61,8 @@ public struct ReminderPlan: Codable, Sendable, Equatable {
             dailyReminderOn: (try? c?.decodeIfPresent(Bool.self, forKey: .dailyReminderOn)) ?? false,
             hour: (try? c?.decodeIfPresent(Int.self, forKey: .hour)) ?? Self.defaultHour,
             minute: (try? c?.decodeIfPresent(Int.self, forKey: .minute)) ?? Self.defaultMinute,
-            verseOfDayOn: (try? c?.decodeIfPresent(Bool.self, forKey: .verseOfDayOn)) ?? false
+            verseOfDayOn: (try? c?.decodeIfPresent(Bool.self, forKey: .verseOfDayOn)) ?? false,
+            nightSurahsOn: (try? c?.decodeIfPresent(Bool.self, forKey: .nightSurahsOn)) ?? false
         )
     }
 }
